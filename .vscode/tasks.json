@@ -1,0 +1,57 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run on Android emulator",
+      "type": "shell",
+      "command": "./scripts/run-android.sh",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Run on Android (fresh start: clears app data)",
+      "type": "shell",
+      "command": "./scripts/run-android.sh --fresh",
+      "group": "build",
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Build Android (no install)",
+      "type": "shell",
+      "command": "dotnet build expenses_tracker/expenses_tracker.csproj -f net11.0-android -p:AndroidSdkDirectory=\"$ANDROID_HOME\" -p:JavaSdkDirectory=\"$JAVA_HOME\"",
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Run on iPhone simulator",
+      "type": "shell",
+      "command": "dotnet build expenses_tracker/expenses_tracker.csproj -t:Run -f net11.0-ios -p:_DeviceName=:v2:udid=${input:simulatorId}",
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Clean (delete bin and obj)",
+      "type": "shell",
+      "command": "rm -rf expenses_tracker/bin expenses_tracker/obj",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "simulatorId",
+      "type": "promptString",
+      "description": "Simulator ID (run: xcrun simctl list devices available | grep \"16 Pro Max\")"
+    }
+  ]
+}

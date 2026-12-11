@@ -1,0 +1,290 @@
+@* ==========================================================================
+   Overview.razor
+   Home screen ( / ): greeting, start-of-month prompt, summary cards,
+   six-month chart, top categories, recent expenses and the Pay card.
+   ========================================================================== *@
+@page "/"
+@inherits StoreComponent
+@inject AuthService Auth
+
+<div class="page-content">
+    @* ---------- Greeting and month ---------- *@
+    <section class="welcome-row">
+        <div>
+            <p class="eyebrow"><LiveClock Mode="date" /></p>
+            <h1>@Greeting, @Auth.FirstName</h1>
+            <p>Here’s how your money is looking this month.</p>
+        </div>
+        <button class="date-button">
+            <Icon Name="calendar" Size="17" /> <LiveClock Mode="month" />
+        </button>
+    </section>
+
+    @* ---------- Start-of-month prompt (only shown until a budget is set) ---------- *@
+    @if (!Store.HasBudget)
+    {
+        <section class="month-start">
+            <div>
+                <span class="scan-illustration"><Icon Name="sparkles" Size="24" /></span>
+                <div>
+                    <h2>Start @Store.MonthName</h2>
+                    <p>
+                        @(Store.Bank is null
+                            ? "1. Fetch money from your bank · 2. Decide your budget · 3. Start spending."
+                            : "Decide this month’s budget and fetch it from your bank to your Pebble card.")
+                    </p>
+                </div>
+            </div>
+            <button class="primary-button" @onclick='() => Ui.OpenSheet("budget")'>
+                <Icon Name="plus" Size="16" /> Set budget
+            </button>
+        </section>
+    }
+
+    @* ---------- Summary cards: spent · budget · card balance ---------- *@
+    <section class="metrics-grid">
+        <article class="metric-card featured">
+            <div class="metric-heading">
+                <span>Spent this month</span>
+                <span class="metric-icon"><Icon Name="wallet" Size="18" /></span>
+            </div>
+            <strong>@Formatter.Money(Store.MonthSpent)</strong>
+            <div class="metric-foot">
+                @if (Store.MonthChange is { } change)
+                {
+                    <MiniTrend Direction="@change.Direction" Text="@change.Text" />
+                    <span>vs. last month</span>
+                }
+                else
+                {
+                    <span>@Store.TransactionCount @(Store.TransactionCount == 1 ? "payment" : "payments") so far</span>
+                }
+            </div>
+            <div class="soft-orb orb-one"></div>
+            <div class="soft-orb orb-two"></div>
+        </article>
+
+        <article class="metric-card">
+            <div class="metric-heading">
+                <span>Monthly budget</span>
+                <button class="metric-icon lilac metric-edit" aria-label="Edit budget" @onclick='() => Ui.OpenSheet("budget")'>
+                    <Icon Name="edit" Size="16" />
+                </button>
+            </div>
+            @if (Store.Budget is decimal budget)
+            {
+                <strong>@Formatter.Money(budget)</strong>
+                <div class="budget-track">
+                    <span class="@(Store.BudgetLeft < 0 ? "over" : "")" style="width: @(Math.Min(100, Store.BudgetUsedPercent))%"></span>
+                </div>
+                <div class="metric-foot">
+                    <b>@Store.BudgetUsedPercent% used</b>
+                    <span>@(Store.BudgetLeft >= 0 ? $"{Formatter.Money(Store.BudgetLeft)} left" : $"{Formatter.Money(-Store.BudgetLeft)} over")</span>
+                </div>
+            }
+            else
+            {
+                <strong class="muted-value">Not set</strong>
+                <div class="metric-foot">
+                    <button class="text-button" @onclick='() => Ui.OpenSheet("budget")'>Set your @Store.MonthShort budget</button>
+                </div>
+            }
+        </article>
+
+        <article class="metric-card">
+            <div class="metric-heading">
+                <span>Card balance</span>
+                <span class="metric-icon peach"><Icon Name="card" Size="18" /></span>
+            </div>
+            <strong>@Formatter.Money(Store.Balance)</strong>
+            <div class="metric-foot">
+                @if (Store.Bank is null)
+                {
+                    <button class="text-button" @onclick='() => Ui.OpenSheet("bank")'>Link your bank</button>
+                }
+                else
+                {
+                    <button class="text-button" @onclick='() => Ui.OpenSheet("topup")'>+ Add money</button>
+                    <span>· •••• @Store.Card.Last4</span>
+                }
+            </div>
+        </article>
+    </section>
+
+    @* ---------- Six-month chart and top categories ---------- *@
+    <section class="overview-grid">
+        <article class="panel spending-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Spending overview</h2>
+                    <p>Your spending across the last six months</p>
+                </div>
+                <button class="ghost-select">
+                    Last 6 months <Icon Name="chevron" Size="13" />
+                </button>
+            </div>
+            <div class="chart-total">
+                <strong>@Formatter.Money(Months.Sum(m => m.Total))</strong>
+                @if (Store.MonthChange is { } trend)
+                {
+                    <MiniTrend Direction="@trend.Direction" Text="@trend.Text" />
+                }
+            </div>
+            <div class="line-chart">
+                <div class="y-labels">
+                    @for (var q = 4; q >= 0; q--)
+                    {
+                        <span>@Formatter.Compact(ChartMax * q / 4)</span>
+                    }
+                </div>
+                <svg viewBox="0 0 620 210" preserveAspectRatio="none" role="img" aria-label="Spending over the last six months">
+                    <defs>
+                        <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#6d5dfc" stop-opacity=".25" />
+                            <stop offset="1" stop-color="#6d5dfc" stop-opacity="0" />
+                        </linearGradient>
+                    </defs>
+                    <g class="grid-lines">
+                        <path d="M0 10H620M0 57H620M0 104H620M0 151H620M0 198H620" />
+                    </g>
+                    <path class="chart-area" d="@AreaPath" />
+                    <path class="chart-line" d="@LinePath" />
+                    @foreach (var p in Points)
+                    {
+                        <circle cx="@P(p.X)" cy="@P(p.Y)" r="4" />
+                    }
+                </svg>
+                <div class="x-labels">
+                    @foreach (var m in Months)
+                    {
+                        <span>@m.Label</span>
+                    }
+                </div>
+            </div>
+        </article>
+
+        <article class="panel categories-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Top categories</h2>
+                    <p>@Store.MonthName</p>
+                </div>
+                <button class="text-button" @onclick='() => Go("reports")'>View report</button>
+            </div>
+            <div class="category-list">
+                @foreach (var item in Store.TopCategories)
+                {
+                    <div class="category-row">
+                        <div class="category-meta">
+                            <span>
+                                <i class="category-dot @item.Color"></i>
+                                @item.Label
+                            </span>
+                            <strong>@Formatter.MoneyShort(item.Value)</strong>
+                        </div>
+                        <div class="category-track">
+                            <span class="@item.Color" style="width: @(item.Percent)%"></span>
+                        </div>
+                    </div>
+                }
+                @if (!Store.TopCategories.Any())
+                {
+                    <p class="empty-state">No spending yet this month.</p>
+                }
+            </div>
+            <div class="category-note">
+                <Icon Name="sparkles" Size="17" />
+                <span>@Insight</span>
+            </div>
+        </article>
+    </section>
+
+    @* ---------- Recent expenses and the Pay card ---------- *@
+    <section class="lower-grid">
+        <article class="panel transactions-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Recent expenses</h2>
+                    <p>Your latest transactions</p>
+                </div>
+                <button class="text-button" @onclick='() => Go("expenses")'>View all</button>
+            </div>
+            <TransactionList Limit="4" EmptyText="No expenses yet. Tap your Pebble card to pay, or add one manually." />
+        </article>
+        <article class="quick-card">
+            <div class="quick-card-copy">
+                <span class="scan-illustration">
+                    <Icon Name="contactless" Size="27" />
+                </span>
+                <div>
+                    <h2>Pay with your Pebble card</h2>
+                    <p>Tap your virtual card at the card machine. Every payment is added to your expenses automatically.</p>
+                </div>
+            </div>
+            <button class="dark-button" @onclick='() => Go("pay")'>
+                <Icon Name="contactless" Size="18" /> Tap to pay
+            </button>
+            <button class="light-button" @onclick='() => Go("scan")'>
+                <Icon Name="scan" Size="18" /> Scan a receipt
+            </button>
+            <button class="light-button" @onclick="Ui.OpenAdd">
+                <Icon Name="plus" Size="18" /> Add manually
+            </button>
+        </article>
+    </section>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // "Good morning / afternoon / evening" from the current time.
+    private static string Greeting => AppClock.Now.Hour switch
+    {
+        < 12 => "Good morning",
+        < 18 => "Good afternoon",
+        _ => "Good evening",
+    };
+
+    // ----- Six-month line chart -----
+    // Spending per month, oldest first.
+    private IReadOnlyList<(string Label, decimal Total)> Months => Store.LastSixMonths;
+
+    /// <summary>Top of the chart: a round number above the highest month (or the budget).</summary>
+    private decimal ChartMax
+    {
+        get
+        {
+            var max = Months.Select(m => m.Total).DefaultIfEmpty(0).Max();
+            if (Store.Budget is decimal b && b > max) max = b;
+            if (max <= 0) return 2000;
+            var step = max <= 4000 ? 400m : 2000m;
+            return Math.Ceiling(max / step) * step;
+        }
+    }
+
+    // Each month as a point on the 620×200 chart (higher spend = higher point).
+    private List<(double X, double Y)> Points =>
+        Months.Select((m, i) => (X: i * 124.0, Y: 198 - (double)(m.Total / ChartMax) * 188)).ToList();
+
+    // SVG path for the line, and the same path closed at the bottom for the shaded area.
+    private string LinePath => "M" + string.Join(" L", Points.Select(p => $"{P(p.X)} {P(p.Y)}"));
+
+    private string AreaPath => LinePath + " L620 200 L0 200Z";
+
+    // Number formatting for SVG (always uses a dot as the decimal point).
+    private static string P(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    // Tip under Top categories: biggest category + daily spending guide.
+    private string Insight
+    {
+        get
+        {
+            var top = Store.TopCategories.FirstOrDefault();
+            var daily = Store.HasBudget
+                ? $" You can spend about {Formatter.Money(Store.SafeDailySpend)} a day for the rest of {Store.MonthShort}."
+                : " Set a budget to get a daily spending guide.";
+            return top is null
+                ? "Your insights appear here once you start spending." + daily
+                : $"{top.Label} is your biggest spend at {Formatter.Money(top.Value)} ({top.Percent}% of this month)." + daily;
+        }
+    }
+}

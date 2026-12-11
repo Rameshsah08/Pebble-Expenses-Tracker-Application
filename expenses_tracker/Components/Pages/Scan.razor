@@ -1,0 +1,167 @@
+@* ==========================================================================
+   Scan.razor
+   Scan receipt ( /scan ) — simulated: camera frame, then a review
+   screen where each item's category can be changed before saving.
+   ========================================================================== *@
+@page "/scan"
+@inherits StoreComponent
+
+@if (_review)
+{
+    <div class="page-content scan-review">
+        <section class="welcome-row">
+            <div>
+                <p class="eyebrow">RECEIPT CAPTURE</p>
+                <h1>Review your receipt</h1>
+                <p>We found @_items.Count items. Check the details before saving.</p>
+            </div>
+        </section>
+        @* ---------- Review: receipt picture and editable items ---------- *@
+        <div class="scan-layout">
+            <article class="receipt-preview">
+                <div class="paper-receipt">
+                    <span class="receipt-logo">TESCO</span>
+                    <small>@AppClock.Now.ToString("d MMMM yyyy · HH:mm", Formatter.Gb).ToUpperInvariant()</small>
+                    <div class="receipt-rule"></div>
+                    @foreach (var item in _items)
+                    {
+                        <p><span>@item.Name</span><strong>@Formatter.Money(item.Price)</strong></p>
+                    }
+                    <div class="receipt-rule"></div>
+                    <p class="receipt-total"><strong>TOTAL</strong><strong>@Formatter.Money(Total)</strong></p>
+                    <div class="barcode">|||| || ||| | |||| || | |||</div>
+                </div>
+            </article>
+
+            <article class="panel receipt-items">
+                <div class="receipt-merchant">
+                    <span class="merchant-logo mint">TM</span>
+                    <div>
+                        <strong>Tesco Market</strong>
+                        <small>@Formatter.Date(AppClock.Today) · @_items.Count items found · saved as paid outside your Pebble card</small>
+                    </div>
+                    <strong>@Formatter.Money(Total)</strong>
+                </div>
+                @foreach (var item in _items)
+                {
+                    <div class="receipt-item">
+                        <span>
+                            <strong>@item.Name</strong>
+                            <span class="category-pill pill-select @(item.Category == ReceiptItem.Unassigned ? "warning" : "")">
+                                @item.Category <Icon Name="chevron" Size="12" />
+                                <select class="overlay-select"
+                                        aria-label="@($"Category for {item.Name}")"
+                                        value="@item.Category"
+                                        @onchange="e => item.Category = e.Value?.ToString() ?? item.Category">
+                                    @if (item.Category == ReceiptItem.Unassigned)
+                                    {
+                                        <option value="@ReceiptItem.Unassigned">@ReceiptItem.Unassigned</option>
+                                    }
+                                    @foreach (var category in Store.Categories)
+                                    {
+                                        <option value="@category">@category</option>
+                                    }
+                                </select>
+                            </span>
+                        </span>
+                        <strong>@Formatter.Money(item.Price)</strong>
+                    </div>
+                }
+                <div class="scan-actions">
+                    <button class="light-button" @onclick="Retake">Retake photo</button>
+                    <button class="primary-button" @onclick="SaveAll">
+                        <Icon Name="check" Size="17" /> Save @_items.Count expenses
+                    </button>
+                </div>
+            </article>
+        </div>
+    </div>
+}
+else
+{
+    <div class="page-content scan-page">
+        <section class="welcome-row">
+            <div>
+                <p class="eyebrow">SMART CAPTURE</p>
+                <h1>Scan a receipt</h1>
+                <p>We’ll read each item and sort it into the right category.</p>
+            </div>
+        </section>
+        @* ---------- Camera frame and Scan button ---------- *@
+        <section class="scanner-card">
+            <div class="camera-frame @(_scanning ? "scanning" : "")">
+                <span class="corner top-left"></span>
+                <span class="corner top-right"></span>
+                <span class="corner bottom-left"></span>
+                <span class="corner bottom-right"></span>
+                <div class="receipt-placeholder">
+                    <Icon Name="receipt" Size="44" />
+                    <strong>@(_scanning ? "Reading receipt…" : "Place your receipt here")</strong>
+                    <p>Make sure the full receipt is visible and well lit.</p>
+                </div>
+                @if (_scanning)
+                {
+                    <span class="scan-line"></span>
+                }
+            </div>
+            <div class="scanner-footer">
+                <div>
+                    <span class="tip-icon"><Icon Name="sparkles" Size="17" /></span>
+                    <p>
+                        <strong>For best results</strong>
+                        <br />
+                        Keep the receipt flat and avoid shadows.
+                    </p>
+                </div>
+                <button class="primary-button" @onclick="StartScan" disabled="@_scanning">
+                    <Icon Name="scan" Size="18" />
+                    @(_scanning ? "Scanning…" : "Scan receipt")
+                </button>
+            </div>
+        </section>
+    </div>
+}
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    private bool _scanning;
+    private bool _review;
+    private List<ReceiptItem> _items = SampleItems();
+
+    // Receipt total and the sample items the simulated scan "finds".
+    private decimal Total => _items.Sum(i => i.Price);
+
+    private static List<ReceiptItem> SampleItems() => new()
+    {
+        new("Semi-skimmed milk", "Groceries", 1.55m),
+        new("Wholemeal bread", "Groceries", 1.10m),
+        new("Paracetamol 16s", "Health & wellness", 1.20m),
+        new("Chicken wrap", "Dining out", 3.50m),
+        new("Batteries AA", ReceiptItem.Unassigned, 2.00m),
+    };
+
+    // Simulated scan, exactly like the prototype (camera + text recognition can be added later).
+    private async Task StartScan()
+    {
+        _scanning = true;
+        await Task.Delay(900);
+        _scanning = false;
+        _items = SampleItems();
+        _review = true;
+    }
+
+    // Go back to the camera frame.
+    private void Retake() => _review = false;
+
+    // Save every item as an expense (paid outside the Pebble card), then open Expenses.
+    private void SaveAll()
+    {
+        foreach (var item in _items)
+        {
+            var category = item.Category == ReceiptItem.Unassigned ? "Other" : item.Category;
+            Store.AddExpense(item.Name, category, AppClock.Today, item.Price, Expense.PaidOther, symbol: "TM", color: "mint");
+        }
+        _review = false;
+        Go("expenses");
+    }
+}

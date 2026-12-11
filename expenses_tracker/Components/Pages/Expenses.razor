@@ -1,0 +1,88 @@
+@* ==========================================================================
+   Expenses.razor
+   Expenses screen ( /expenses ): monthly totals, search, period and
+   category filters, and the full list of expenses.
+   ========================================================================== *@
+@page "/expenses"
+@inherits StoreComponent
+
+<div class="page-content">
+    @* ---------- Page title ---------- *@
+    <section class="welcome-row">
+        <div>
+            <p class="eyebrow">TRANSACTIONS</p>
+            <h1>Expenses</h1>
+            <p>Review, search, and manage everything you’ve spent.</p>
+        </div>
+        <button class="primary-button" @onclick="Ui.OpenAdd">
+            <Icon Name="plus" Size="18" /> Add expense
+        </button>
+    </section>
+
+    @* ---------- This month's totals ---------- *@
+    <section class="expense-summary">
+        <div>
+            <span>Total in @Store.MonthShort</span>
+            <strong>@Formatter.Money(Store.MonthSpent)</strong>
+        </div>
+        <div>
+            <span>Transactions</span>
+            <strong>@Store.TransactionCount</strong>
+        </div>
+        <div>
+            <span>Largest expense</span>
+            <strong>@Formatter.Money(Store.LargestExpense)</strong>
+        </div>
+    </section>
+
+    @* ---------- Search, filters and the list ---------- *@
+    <article class="panel all-expenses">
+        <div class="table-toolbar">
+            <label class="search large">
+                <Icon Name="search" Size="18" />
+                <input placeholder="Search by merchant or category" @bind="Ui.Search" @bind:event="oninput" />
+            </label>
+            <label class="ghost-select select-wrap">
+                <Icon Name="calendar" Size="16" /> @(_period == "month" ? Store.MonthShort : "All time")
+                <Icon Name="chevron" Size="13" />
+                <select class="overlay-select" aria-label="Choose period" @bind="_period">
+                    <option value="month">@Store.MonthName</option>
+                    <option value="all">All time</option>
+                </select>
+            </label>
+            <label class="ghost-select select-wrap">
+                @_category <Icon Name="chevron" Size="13" />
+                <select class="overlay-select" aria-label="Filter by category" @bind="_category">
+                    <option value="All categories">All categories</option>
+                    @foreach (var category in Store.Categories)
+                    {
+                        <option value="@category">@category</option>
+                    }
+                </select>
+            </label>
+        </div>
+
+        <TransactionList Items="Shown"
+                         EmptyText="@(IsFiltered ? "No expenses match your search." : "No expenses yet. Tap your Pebble card to pay, or add one manually.")" />
+
+        <div class="table-footer">
+            <span>Showing @Shown.Count of @Filtered.Count expenses</span>
+            <button class="light-button" @onclick="LoadMore" disabled="@(_pageSize >= Filtered.Count)">Load more</button>
+        </div>
+    </article>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    private string _category = "All categories";
+    private string _period = "month";
+    private int _pageSize = 10;
+
+    // Filtering: search text + category + period (this month / all time).
+    private bool IsFiltered => !string.IsNullOrWhiteSpace(Ui.Search) || _category != "All categories";
+    private List<Expense> Filtered => Store.Search(Ui.Search, _category, _period == "month").ToList();
+    private List<Expense> Shown => Filtered.Take(_pageSize).ToList();
+
+    // Show 10 more rows.
+    private void LoadMore() => _pageSize += 10;
+}

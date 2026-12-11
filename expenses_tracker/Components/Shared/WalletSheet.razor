@@ -1,0 +1,365 @@
+@* ==========================================================================
+   WalletSheet.razor
+   Pop-up for every money action, chosen by UiState.Sheet:
+     bank     → link a bank account
+     budget   → set this month's budget (+ move money to the card)
+     topup    → add money from the bank to the card
+     withdraw → move card money back to the bank
+   If no bank is linked yet, the bank step is shown first.
+   ========================================================================== *@
+@inherits StoreComponent
+@inject AuthService Auth
+
+
+<div class="modal-backdrop" role="presentation" @onclick="Close">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="sheet-title" @onclick:stopPropagation="true">
+        @* ---------- Title and close button ---------- *@
+        <div class="modal-heading">
+            <div>
+                <span class="modal-icon"><Icon Name="@HeadingIcon" Size="20" /></span>
+                <div>
+                    <h2 id="sheet-title">@HeadingTitle</h2>
+                    <p>@HeadingText</p>
+                </div>
+            </div>
+            <button class="icon-button" aria-label="Close" @onclick="Close">
+                <Icon Name="close" Size="18" />
+            </button>
+        </div>
+
+        @if (_doneTitle is not null)
+        {
+            <div class="success-state">
+                <span><Icon Name="check" Size="28" /></span>
+                <h2>@_doneTitle</h2>
+                <p>@_doneText</p>
+                <button class="primary-button" @onclick="Close">Done</button>
+            </div>
+        }
+        else if (_busy)
+        {
+            <div class="success-state">
+                <span class="busy"><Icon Name="transfer" Size="28" /></span>
+                <h2>@_busyText</h2>
+                <p>This only takes a moment.</p>
+            </div>
+        }
+        else if (_step == "bank")
+        {
+            @* ---------- Link bank account ---------- *@
+            <form class="sheet-form" @onsubmit="SaveBank">
+                @if (_then is not null)
+                {
+                    <span class="sheet-step">STEP 1 OF 2 · LINK YOUR BANK</span>
+                }
+                <label class="field">
+                    <span>Name on the account</span>
+                    <input placeholder="e.g. Alex Morgan" autocomplete="name" @bind="_accName" @bind:event="oninput" />
+                </label>
+                <div class="field-grid">
+                    <label class="field">
+                        <span>Sort code</span>
+                        <input inputmode="numeric" placeholder="12-34-56" maxlength="8" @bind="_sortCode" @bind:event="oninput" />
+                    </label>
+                    <label class="field">
+                        <span>Account number</span>
+                        <input inputmode="numeric" placeholder="8 digits" maxlength="8" @bind="_accNumber" @bind:event="oninput" />
+                    </label>
+                </div>
+                <label class="check-row">
+                    <input type="checkbox" @bind="_confirmOwner" />
+                    <span>I confirm this account is in my name and I allow Pebble to move money between it and my Pebble card.</span>
+                </label>
+                @if (_error is not null)
+                {
+                    <span class="field-error">@_error</span>
+                }
+                <DemoNote />
+                <div class="form-actions">
+                    <button type="button" class="light-button" @onclick="Close">Cancel</button>
+                    <button type="submit" class="primary-button"><Icon Name="bank" Size="16" /> Link account</button>
+                </div>
+            </form>
+        }
+        else if (_step == "budget")
+        {
+            @* ---------- Monthly budget ---------- *@
+            <form class="sheet-form" @onsubmit="SaveBudget">
+                @if (_linkedInThisSheet)
+                {
+                    <span class="sheet-step">STEP 2 OF 2 · SET YOUR BUDGET</span>
+                }
+                <label class="field">
+                    <span>Budget for @Store.MonthName</span>
+                    <div class="amount-input">
+                        <b>£</b>
+                        <input inputmode="decimal" placeholder="0.00" @bind="_amount" @bind:event="oninput" />
+                    </div>
+                    <span class="field-hint">@BudgetHint</span>
+                </label>
+                <div class="quick-picks compact">
+                    @foreach (var preset in BudgetPresets)
+                    {
+                        <button type="button" class="chip @(_amount == preset.ToString(CultureInfo.InvariantCulture) ? "active" : "")"
+                                @onclick="() => _amount = preset.ToString(CultureInfo.InvariantCulture)">
+                            @Formatter.MoneyShort(preset)
+                        </button>
+                    }
+                </div>
+                @if (Store.Bank is not null && TransferNeeded > 0)
+                {
+                    <label class="check-row">
+                        <input type="checkbox" @bind="_transfer" />
+                        <span>Move <b>@Formatter.Money(TransferNeeded)</b> from @Store.Bank.AccountName (@Store.Bank.Masked) to my Pebble card now</span>
+                    </label>
+                }
+                else if (Store.Bank is not null && Amount is not null)
+                {
+                    <p class="field-hint spaced">Your card already holds @Formatter.Money(Store.Balance), enough for this budget.</p>
+                }
+                @if (_error is not null)
+                {
+                    <span class="field-error">@_error</span>
+                }
+                <DemoNote />
+                <div class="form-actions">
+                    <button type="button" class="light-button" @onclick="Close">Cancel</button>
+                    <button type="submit" class="primary-button">Save budget</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            var isTopUp = _step == "topup";
+            @* ---------- Add money / move to bank ---------- *@
+            <form class="sheet-form" @onsubmit="SaveMove">
+                <div class="from-to">
+                    <span class="bank-icon small"><Icon Name="@(isTopUp ? "bank" : "card")" Size="16" /></span>
+                    <div>
+                        <small>From</small>
+                        <strong>@(isTopUp ? BankLabel : "Pebble card")</strong>
+                    </div>
+                    <Icon Name="chevron" Size="14" />
+                    <div>
+                        <small>To</small>
+                        <strong>@(isTopUp ? "Pebble card" : BankLabel)</strong>
+                    </div>
+                </div>
+                <label class="field">
+                    <span>Amount</span>
+                    <div class="amount-input">
+                        <b>£</b>
+                        <input inputmode="decimal" placeholder="0.00" @bind="_amount" @bind:event="oninput" />
+                    </div>
+                    <span class="field-hint">Card balance: @Formatter.Money(Store.Balance)@(isTopUp ? "" : " available to move")</span>
+                </label>
+                <div class="quick-picks compact">
+                    @if (isTopUp)
+                    {
+                        foreach (var preset in new[] { 50m, 100m, 250m, 500m })
+                        {
+                            <button type="button" class="chip" @onclick="() => _amount = preset.ToString(CultureInfo.InvariantCulture)">+@Formatter.MoneyShort(preset)</button>
+                        }
+                    }
+                    else if (Store.Balance > 0)
+                    {
+                        <button type="button" class="chip" @onclick="() => _amount = Store.Balance.ToString(CultureInfo.InvariantCulture)">All @Formatter.Money(Store.Balance)</button>
+                    }
+                </div>
+                @if (_error is not null)
+                {
+                    <span class="field-error">@_error</span>
+                }
+                <DemoNote />
+                <div class="form-actions">
+                    <button type="button" class="light-button" @onclick="Close">Cancel</button>
+                    <button type="submit" class="primary-button"><Icon Name="transfer" Size="16" /> @(isTopUp ? "Add money" : "Move to bank")</button>
+                </div>
+            </form>
+        }
+    </section>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    private static readonly decimal[] BudgetPresets = { 500m, 1000m, 1500m, 2000m, 2500m };
+
+    private string _step = "budget";       // bank | budget | topup | withdraw
+    private string? _then;                 // step to continue with after linking the bank
+    private bool _linkedInThisSheet;
+
+    private string _accName = "";
+    private string _sortCode = "";
+    private string _accNumber = "";
+    private bool _confirmOwner;
+
+    private string _amount = "";
+    private bool _transfer = true;
+
+    private string? _error;
+    private bool _busy;
+    private string _busyText = "";
+    private string? _doneTitle;
+    private string _doneText = "";
+
+    // Decide the first step. Without a linked bank, link it first, then continue.
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        var requested = Ui.Sheet ?? "budget";
+
+        if (requested != "bank" && Store.Bank is null)
+        {
+            _step = "bank";
+            _then = requested;
+        }
+        else
+        {
+            _step = requested;
+        }
+
+        _accName = Store.Bank?.AccountName ?? Auth.FullName;
+
+        if (requested == "budget" && Store.Budget is decimal current)
+            _amount = current.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    // Amount typed (null if invalid), and how much must move to the card to cover the budget.
+    private decimal? Amount => Formatter.ParseAmount(_amount);
+
+    private decimal TransferNeeded => Math.Max(0, (Amount ?? 0) - Store.Balance);
+
+    // Display helpers: bank label, budget hint and the heading for each step.
+    private string BankLabel => Store.Bank is null ? "Your bank" : $"{Store.Bank.AccountName} {Store.Bank.Masked}";
+
+    private string BudgetHint => Amount is decimal a && Store.DaysLeft > 0
+        ? $"About {Formatter.Money(Math.Max(0, a - Store.MonthSpent) / Store.DaysLeft)} a day for the {Store.DaysLeft} days left in {Store.MonthShort}."
+        : "Decide how much you want to spend this month on everyday living.";
+
+    private string HeadingIcon => _step switch
+    {
+        "bank" => "bank",
+        "budget" => "chart",
+        _ => "transfer",
+    };
+
+    private string HeadingTitle => _step switch
+    {
+        "bank" => "Link your bank account",
+        "budget" => "Monthly budget",
+        "topup" => "Add money to your card",
+        _ => "Move money to your bank",
+    };
+
+    private string HeadingText => _step switch
+    {
+        "bank" => "The account you’ll fund your Pebble card from",
+        "budget" => $"How much do you want to spend in {Store.MonthShort}?",
+        "topup" => "Transfer from your linked bank account",
+        _ => "Send unused card money back to your bank",
+    };
+
+    private void Close() => Ui.CloseSheet();
+
+    // Validate and link the bank, then continue to the next step (or finish).
+    private async Task SaveBank()
+    {
+        _error = null;
+        if (!_confirmOwner)
+        {
+            _error = "Please confirm the account is in your name.";
+            return;
+        }
+
+        var error = await Store.LinkBankAsync(_accName, _sortCode, _accNumber);
+        if (error is not null)
+        {
+            _error = error;
+            return;
+        }
+
+        _accNumber = "";   // don't keep the full number in memory longer than needed
+        if (_then is not null)
+        {
+            _step = _then;
+            _then = null;
+            _linkedInThisSheet = true;
+        }
+        else
+        {
+            _doneTitle = "Bank account linked";
+            _doneText = $"{Store.Bank!.AccountName} · {Store.Bank.SortCode} · {Store.Bank.Masked} can now fund your Pebble card.";
+        }
+    }
+
+    // Save the budget and, if ticked, move the missing amount from the bank to the card.
+    private async Task SaveBudget()
+    {
+        _error = null;
+        if (Amount is not decimal amount)
+        {
+            _error = "Enter a budget greater than £0.00.";
+            return;
+        }
+
+        var transfer = Store.Bank is not null && _transfer ? TransferNeeded : 0;
+        Store.SetBudget(amount);
+
+        if (transfer > 0)
+        {
+            _busy = true;
+            _busyText = "Transferring from your bank…";
+            await Task.Delay(900);
+            _busy = false;
+
+            var error = Store.TopUp(transfer);
+            if (error is not null)
+            {
+                _error = error;
+                return;
+            }
+            _doneTitle = $"{Store.MonthShort} is ready";
+            _doneText = $"Budget set to {Formatter.Money(amount)}. {Formatter.Money(transfer)} moved to your Pebble card — card balance {Formatter.Money(Store.Balance)}.";
+        }
+        else
+        {
+            _doneTitle = "Budget saved";
+            _doneText = $"Your {Store.MonthShort} budget is {Formatter.Money(amount)}.";
+        }
+    }
+
+    // Add money (bank → card) or move money back (card → bank).
+    private async Task SaveMove()
+    {
+        _error = null;
+        if (Amount is not decimal amount)
+        {
+            _error = "Enter an amount greater than £0.00.";
+            return;
+        }
+
+        var isTopUp = _step == "topup";
+        if (!isTopUp && amount > Store.Balance)
+        {
+            _error = $"You can move up to {Formatter.Money(Store.Balance)}.";
+            return;
+        }
+
+        _busy = true;
+        _busyText = isTopUp ? "Transferring from your bank…" : "Sending to your bank…";
+        await Task.Delay(900);
+        _busy = false;
+
+        var error = isTopUp ? Store.TopUp(amount) : Store.Withdraw(amount);
+        if (error is not null)
+        {
+            _error = error;
+            return;
+        }
+
+        _doneTitle = isTopUp ? "Money added" : "Money sent to your bank";
+        _doneText = isTopUp
+            ? $"{Formatter.Money(amount)} added to your Pebble card. New balance {Formatter.Money(Store.Balance)}."
+            : $"{Formatter.Money(amount)} sent to {BankLabel}. Card balance {Formatter.Money(Store.Balance)}.";
+    }
+}

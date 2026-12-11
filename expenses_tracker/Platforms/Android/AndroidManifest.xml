@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ==========================================================================
+  AndroidManifest.xml
+     Android app settings: icon, internet permission (Manrope font and
+     Ask AI), and usesCleartextTraffic so the app may call the local Ollama
+     server over plain http (http://10.0.2.2:11434).
+  ==========================================================================
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<application android:allowBackup="true" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true" android:usesCleartextTraffic="true"></application>
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<!-- Used to load the Manrope web font -->
+	<uses-permission android:name="android.permission.INTERNET" />
+	<!-- Start-of-month reminder notification (Android 13+ asks the user) -->
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+</manifest>

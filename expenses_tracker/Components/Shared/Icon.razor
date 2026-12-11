@@ -1,0 +1,119 @@
+@* ==========================================================================
+   Icon.razor
+   All line icons used in the app (24×24, stroke 1.8).
+   Usage: <Icon Name="wallet" Size="20" />
+   ========================================================================== *@
+<svg width="@Size" height="@Size" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        @switch (Name)
+        {
+            case "home":
+                <path d="m3 10 9-7 9 7" />
+                <path d="M5 9v11h14V9M9 20v-6h6v6" />
+                break;
+            case "wallet":
+                <path d="M4 6.5h14a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a3 3 0 0 1 3-3h12v3.5" />
+                <path d="M16 12h4" />
+                break;
+            case "chart":
+                <path d="M4 19V9M10 19V5M16 19v-7M22 19V2" />
+                <path d="M2 19h21" />
+                break;
+            case "scan":
+                <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+                <path d="M8 12h8M8 9h8M8 15h5" />
+                break;
+            case "plus":
+                <path d="M12 5v14M5 12h14" />
+                break;
+            case "search":
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+                break;
+            case "bell":
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                <path d="M10 21h4" />
+                break;
+            case "arrowUp":
+                <path d="m7 11 5-5 5 5M12 18V6" />
+                break;
+            case "arrowDown":
+                <path d="m7 13 5 5 5-5M12 6v12" />
+                break;
+            case "chevron":
+                <path d="m9 18 6-6-6-6" />
+                break;
+            case "sparkles":
+                <path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2L12 3Z" />
+                <path d="m19 14 .7 2.3L22 17l-2.3.7L19 20l-.7-2.3L16 17l2.3-.7L19 14ZM5 14l.7 1.3L7 16l-1.3.7L5 18l-.7-1.3L3 16l1.3-.7L5 14Z" />
+                break;
+            case "calendar":
+                <rect x="3" y="5" width="18" height="16" rx="2" />
+                <path d="M16 3v4M8 3v4M3 10h18" />
+                break;
+            case "close":
+                <path d="M6 6l12 12M18 6 6 18" />
+                break;
+            case "check":
+                <path d="m5 12 4 4L19 6" />
+                break;
+            case "receipt":
+                <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+                <path d="M9 8h6M9 12h6" />
+                break;
+            case "card":
+                <rect x="2" y="5" width="20" height="14" rx="2.5" />
+                <path d="M2 10h20M6 15h4" />
+                break;
+            case "contactless":
+                <path d="M7 9.5a3.5 3.5 0 0 1 0 5" />
+                <path d="M10.5 7a7 7 0 0 1 0 10" />
+                <path d="M14 4.5a10.5 10.5 0 0 1 0 15" />
+                <path d="M17.5 2.5a13.5 13.5 0 0 1 0 19" />
+                break;
+            case "bank":
+                <path d="M3 10h18L12 4 3 10Z" />
+                <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+                break;
+            case "edit":
+                <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+                <path d="m13.5 6.5 4 4" />
+                break;
+            case "lock":
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                break;
+            case "unlock":
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 7.5-2" />
+                break;
+            case "transfer":
+                <path d="M4 8h14l-3-3M20 16H6l3 3" />
+                break;
+            case "logout":
+                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+                <path d="m10 17 5-5-5-5M15 12H4" />
+                break;
+            case "settings":
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+                break;
+            case "send":
+                <path d="M22 2 11 13" />
+                <path d="m22 2-7 20-4-9-9-4 20-7Z" />
+                break;
+            case "more":
+                <circle cx="5" cy="12" r="1" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+                <circle cx="19" cy="12" r="1" fill="currentColor" stroke="none" />
+                break;
+        }
+    </g>
+</svg>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    /// <summary>home, wallet, chart, scan, plus, search, bell, arrowUp, arrowDown, chevron, sparkles, calendar, close, check, receipt, more</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public int Size { get; set; } = 20;
+}

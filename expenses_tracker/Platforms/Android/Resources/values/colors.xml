@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ==========================================================================
+  colors.xml
+     Android theme colours (status bar / accents) in the Pebble purple.
+  ==========================================================================
+-->
+<resources>
+    <color name="colorPrimary">#6658E8</color>
+    <color name="colorPrimaryDark">#5043CC</color>
+    <color name="colorAccent">#6658E8</color>
+</resources>

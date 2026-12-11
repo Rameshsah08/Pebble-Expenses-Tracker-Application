@@ -1,0 +1,55 @@
+# ============================================================================
+# .gitignore — files Git should NOT upload to GitHub
+# (build output, IDE settings, OS clutter, secrets)
+# ============================================================================
+
+# ----- .NET / MAUI build output -----
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.binlog
+*.apk
+*.aab
+*.ipa
+*.dSYM/
+*.app/
+
+# ----- Leftover temp files from builds -----
+*.Backup.tmp
+*.tmp
+*.log
+
+# ----- NuGet -----
+*.nupkg
+packages/
+.nuget/
+
+# ----- Visual Studio / Rider / VS Code -----
+.vs/
+.idea/
+*.user
+*.suo
+*.userprefs
+.vscode/*
+!.vscode/tasks.json
+!.vscode/extensions.json
+
+# ----- Android / Xcode -----
+.gradle/
+local.properties
+*.keystore
+*.jks
+xcuserdata/
+DerivedData/
+
+# ----- macOS / Windows clutter -----
+.DS_Store
+._*
+Thumbs.db
+
+# ----- Secrets (never commit) -----
+.env
+*.pfx
+*.p12
+*.mobileprovision

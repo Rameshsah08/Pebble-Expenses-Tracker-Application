@@ -1,0 +1,230 @@
+@* ==========================================================================
+   Wallet.razor
+   Wallet screen ( /wallet ): virtual Pebble card, balance, card actions
+   (add money, move to bank, freeze, pay), linked bank, start-of-month
+   reminder and card activity.
+   ========================================================================== *@
+@page "/wallet"
+@inherits StoreComponent
+@inject MonthlyReminder Reminder
+
+<div class="page-content">
+    @* ---------- Page title ---------- *@
+    <section class="welcome-row">
+        <div>
+            <p class="eyebrow">WALLET</p>
+            <h1>Your Pebble card</h1>
+            <p>Fund your month from your bank and pay with your virtual card.</p>
+        </div>
+        <button class="primary-button" @onclick='() => Go("pay")'>
+            <Icon Name="contactless" Size="18" /> Tap to pay
+        </button>
+    </section>
+
+    @* ---------- Card, card actions and balance ---------- *@
+    <section class="wallet-grid">
+        <article class="panel wallet-card-panel">
+            <VirtualCardView />
+            <div class="card-actions">
+                <button class="card-action" @onclick='() => Ui.OpenSheet("topup")'>
+                    <span><Icon Name="plus" Size="20" /></span>
+                    Add money
+                </button>
+                <button class="card-action" @onclick='() => Ui.OpenSheet("withdraw")'>
+                    <span><Icon Name="bank" Size="20" /></span>
+                    To bank
+                </button>
+                <button class="card-action @(Store.Card.Frozen ? "danger" : "")" @onclick="ToggleFreeze">
+                    <span><Icon Name="@(Store.Card.Frozen ? "unlock" : "lock")" Size="20" /></span>
+                    @(Store.Card.Frozen ? "Unfreeze" : "Freeze")
+                </button>
+                <button class="card-action" @onclick='() => Go("pay")'>
+                    <span><Icon Name="contactless" Size="20" /></span>
+                    Pay
+                </button>
+            </div>
+        </article>
+
+        <article class="panel balance-panel">
+            <span class="balance-label">Available balance</span>
+            <strong class="balance-big">@Formatter.Money(Store.Balance)</strong>
+            <div class="summary-lines">
+                <p>
+                    <span>@Store.MonthShort budget</span>
+                    <strong>@(Store.Budget is decimal b ? Formatter.Money(b) : "Not set")</strong>
+                </p>
+                <p><span>Added to card this month</span><strong>@Formatter.Money(Store.MonthAddedToCard)</strong></p>
+                <p><span>Spent this month</span><strong>@Formatter.Money(Store.MonthSpent)</strong></p>
+                @if (Store.HasBudget)
+                {
+                    <p><span>Left in budget</span><strong class="@(Store.BudgetLeft >= 0 ? "positive" : "negative")">@Formatter.Money(Store.BudgetLeft)</strong></p>
+                }
+            </div>
+            <button class="light-button full" @onclick='() => Ui.OpenSheet("budget")'>
+                <Icon Name="edit" Size="16" /> @(Store.HasBudget ? "Edit budget" : "Set this month’s budget")
+            </button>
+        </article>
+    </section>
+
+    @* ---------- Linked bank account ---------- *@
+    <article class="panel bank-panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Linked bank account</h2>
+                <p>Where money for your Pebble card comes from</p>
+            </div>
+        </div>
+        @if (Store.Bank is not null)
+        {
+            <div class="bank-row">
+                <span class="bank-icon"><Icon Name="bank" Size="20" /></span>
+                <div>
+                    <strong>@Store.Bank.AccountName</strong>
+                    <small>Sort code @Store.Bank.SortCode · Account @Store.Bank.Masked</small>
+                </div>
+                <div class="bank-actions">
+                    <button class="light-button" @onclick='() => Ui.OpenSheet("bank")'>Change</button>
+                    <button class="light-button" @onclick="Unlink">@(_confirmUnlink ? "Tap again to unlink" : "Unlink")</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="bank-row">
+                <span class="bank-icon"><Icon Name="bank" Size="20" /></span>
+                <div>
+                    <strong>No bank linked yet</strong>
+                    <small>Add your account name, sort code and account number to fund your card.</small>
+                </div>
+                <div class="bank-actions">
+                    <button class="primary-button" @onclick='() => Ui.OpenSheet("bank")'>Link bank</button>
+                </div>
+            </div>
+        }
+        <DemoNote />
+    </article>
+
+    @* ---------- Start-of-month reminder ---------- *@
+    <article class="panel bank-panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Start-of-month reminder</h2>
+                <p>A notification on the 1st of each month to fetch money from your bank and set your budget</p>
+            </div>
+        </div>
+        <div class="bank-row">
+            <span class="bank-icon"><Icon Name="bell" Size="20" /></span>
+            <div>
+                <strong>@(Reminder.IsEnabled ? "Reminder is on" : "Reminder is off")</strong>
+                <small>@(Reminder.IsEnabled
+                    ? $"Next: {MonthlyReminder.NextReminderTime.ToString("dddd d MMMM yyyy, HH:mm", Formatter.Gb)}"
+                    : "Turn it on so you never forget to plan your month.")</small>
+            </div>
+            <div class="bank-actions">
+                <button class="light-button" @onclick="SendTest">Test</button>
+                <button class="@(Reminder.IsEnabled ? "light-button" : "primary-button")" @onclick="ToggleReminder">@(Reminder.IsEnabled ? "Turn off" : "Turn on")</button>
+            </div>
+        </div>
+        @if (_reminderMessage is not null)
+        {
+            <p class="field-hint">@_reminderMessage</p>
+        }
+    </article>
+
+    @* ---------- Card activity (money in and out) ---------- *@
+    <article class="panel activity-panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Card activity</h2>
+                <p>Money in and out of your Pebble card</p>
+            </div>
+        </div>
+        <div class="transaction-list">
+            @foreach (var entry in Store.WalletHistory.Take(_limit))
+            {
+                <div class="transaction-row activity-row" @key="entry.Id">
+                    <span class="merchant-logo @(entry.IsIncoming ? "in" : "out")"><Icon Name="@IconFor(entry)" Size="16" /></span>
+                    <span class="transaction-name">
+                        <strong>@TitleFor(entry)</strong>
+                        <small>@entry.Description · @Formatter.DateTimeShort(entry.Date)</small>
+                    </span>
+                    <strong class="transaction-amount @(entry.IsIncoming ? "amount-in" : "")">@(entry.IsIncoming ? "+" : "−")@Formatter.Money(entry.Amount)</strong>
+                </div>
+            }
+            @if (!Store.Wallet.Any())
+            {
+                <p class="empty-state">No card activity yet. Add money from your bank to get started.</p>
+            }
+        </div>
+        @if (Store.Wallet.Count > _limit)
+        {
+            <div class="table-footer">
+                <span>Showing @_limit of @Store.Wallet.Count</span>
+                <button class="light-button" @onclick="() => _limit += 10">Load more</button>
+            </div>
+        }
+    </article>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    private int _limit = 10;
+    private string? _reminderMessage;
+
+    // Turn the monthly notification on (asks for permission) or off.
+    private async Task ToggleReminder()
+    {
+        if (Reminder.IsEnabled)
+        {
+            Reminder.TurnOff();
+            _reminderMessage = "Monthly reminder turned off.";
+            return;
+        }
+        var ok = await Reminder.TurnOnAsync();
+        _reminderMessage = ok
+            ? "Done — you’ll get a reminder on the 1st of every month at 09:00."
+            : "Please allow notifications for this app (tap Allow, or turn them on in the phone’s Settings), then tap Turn on again.";
+    }
+
+    // Show the reminder now so you can see what it looks like.
+    private async Task SendTest()
+    {
+        var ok = await Reminder.SendTestAsync();
+        _reminderMessage = ok
+            ? "Test sent — swipe down from the top of the screen to see it."
+            : "Please allow notifications for this app first, then try again.";
+    }
+    private bool _confirmUnlink;
+
+    // Freeze / unfreeze the card (a frozen card declines payments).
+    private void ToggleFreeze() => Store.SetCardFrozen(!Store.Card.Frozen);
+
+    // Unlink needs two taps, to avoid doing it by accident.
+    private void Unlink()
+    {
+        if (!_confirmUnlink)
+        {
+            _confirmUnlink = true;
+            return;
+        }
+        _confirmUnlink = false;
+        Store.UnlinkBank();
+    }
+
+    // Icon and title for each kind of card activity.
+    private static string IconFor(WalletEntry entry) => entry.Kind switch
+    {
+        WalletEntryKind.TopUp => "arrowDown",
+        WalletEntryKind.Withdrawal => "arrowUp",
+        WalletEntryKind.Refund => "arrowDown",
+        _ => "contactless",
+    };
+
+    private static string TitleFor(WalletEntry entry) => entry.Kind switch
+    {
+        WalletEntryKind.TopUp => "Money added",
+        WalletEntryKind.Withdrawal => "Moved to bank",
+        WalletEntryKind.Refund => "Refund",
+        _ => "Card payment",
+    };
+}

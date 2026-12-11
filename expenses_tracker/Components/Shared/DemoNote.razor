@@ -1,0 +1,13 @@
+@* ==========================================================================
+   DemoNote.razor
+   Yellow note reminding the user that banking is simulated.
+   ========================================================================== *@
+<div class="demo-note">
+    <Icon Name="lock" Size="14" />
+    <span>@(Text ?? "Demo banking: transfers and payments are simulated — no real money moves. Bank details stay on this device.")</span>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    [Parameter] public string? Text { get; set; }
+}

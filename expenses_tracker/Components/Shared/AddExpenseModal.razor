@@ -1,0 +1,226 @@
+@* ==========================================================================
+   AddExpenseModal.razor
+   “Add an expense” pop-up: amount, category, date, paid with, merchant.
+   Also contains the category manager (add / rename categories).
+   ========================================================================== *@
+@inherits StoreComponent
+
+<div class="modal-backdrop" role="presentation" @onclick="Close">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="add-title" @onclick:stopPropagation="true">
+        @* ---------- Title and close button ---------- *@
+        <div class="modal-heading">
+            <div>
+                <span class="modal-icon">
+                    <Icon Name="plus" Size="20" />
+                </span>
+                <div>
+                    <h2 id="add-title">@(_managing ? "Manage categories" : "Add an expense")</h2>
+                    <p>@(_managing ? "Create or rename your spending categories" : "Record a new transaction")</p>
+                </div>
+            </div>
+            <button class="icon-button" aria-label="Close" @onclick="Close">
+                <Icon Name="close" Size="18" />
+            </button>
+        </div>
+
+        @if (_managing)
+        {
+            @* ---------- Category manager ---------- *@
+            <div class="category-manager">
+                <div class="new-category-row">
+                    <input @bind="_newCategory"
+                           @bind:event="oninput"
+                           @onkeydown="NewCategoryKey"
+                           placeholder="New category name"
+                           aria-label="New category name" />
+                    <button type="button" class="primary-button" @onclick="AddCategory">
+                        <Icon Name="plus" Size="16" /> Add
+                    </button>
+                </div>
+                <div class="managed-category-list">
+                    @for (var i = 0; i < Store.Categories.Count; i++)
+                    {
+                        var index = i;
+                        var category = Store.Categories[index];
+                        <div class="managed-category" @key="index">
+                            <span class="managed-category-mark category-color-@(index % 6)"></span>
+                            @if (_editing == index)
+                            {
+                                <input @bind="_editedName"
+                                       @bind:event="oninput"
+                                       @onkeydown="e => EditKey(e, index)"
+                                       aria-label="@($"Rename {category}")" />
+                                <button type="button" class="category-action save" @onclick="() => SaveCategory(index)">Save</button>
+                                <button type="button" class="category-action" @onclick="() => _editing = null">Cancel</button>
+                            }
+                            else
+                            {
+                                <strong>@category</strong>
+                                <button type="button" class="category-action" @onclick="() => StartEdit(index, category)">Edit</button>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="form-actions category-manager-actions">
+                    <button type="button" class="light-button" @onclick="() => _managing = false">Back to expense</button>
+                </div>
+            </div>
+        }
+        else if (_saved)
+        {
+            @* ---------- Saved ---------- *@
+            <div class="success-state">
+                <span>
+                    <Icon Name="check" Size="28" />
+                </span>
+                <h2>Expense added</h2>
+                <p>@(_paidWith == Expense.PaidByCard ? "Paid with your Pebble card and added to your expenses." : "Added to your expenses.")</p>
+                <button class="primary-button" @onclick="Close">Done</button>
+            </div>
+        }
+        else
+        {
+            @* ---------- Expense form ---------- *@
+            <form @onsubmit="Save">
+                <label class="field">
+                    <span>Amount</span>
+                    <div class="amount-input">
+                        <b>£</b>
+                        <input @ref="_amountInput" inputmode="decimal" placeholder="0.00" @bind="_amount" @bind:event="oninput" />
+                    </div>
+                    @if (_error is not null)
+                    {
+                        <span class="field-error">@_error</span>
+                    }
+                </label>
+                <div class="field-grid">
+                    <label class="field">
+                        <span class="field-label-row">
+                            <span>Category</span>
+                            <button type="button" @onclick="() => _managing = true">Add or edit</button>
+                        </span>
+                        <select @bind="_category">
+                            @foreach (var category in Store.Categories)
+                            {
+                                <option value="@category">@category</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>Date</span>
+                        <input type="date" @bind="_date" />
+                    </label>
+                </div>
+                <label class="field">
+                    <span>Paid with</span>
+                    <select @bind="_paidWith">
+                        <option value="@Expense.PaidByCard">Pebble card •••• @Store.Card.Last4 (balance @Formatter.Money(Store.Balance))</option>
+                        <option value="@Expense.PaidOther">Cash or another card</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Merchant or description</span>
+                    <input placeholder="e.g. Weekly shop" @bind="_merchant" @bind:event="oninput" />
+                </label>
+                <div class="form-actions">
+                    <button type="button" class="light-button" @onclick="Close">Cancel</button>
+                    <button class="primary-button" type="submit">Save expense</button>
+                </div>
+            </form>
+        }
+    </section>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    private bool _saved;
+    private bool _managing;
+    private string _newCategory = "";
+    private int? _editing;
+    private string _editedName = "";
+
+    private string _amount = "";
+    private string _category = "Groceries";
+    private DateTime _date = AppClock.Today;
+    private string _paidWith = Expense.PaidOther;
+    private string _merchant = "";
+    private string? _error;
+
+    private ElementReference _amountInput;
+
+    // Default to paying by card when the card has money.
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if (Store.Balance > 0 && !Store.Card.Frozen)
+            _paidWith = Expense.PaidByCard;
+    }
+
+    // Put the cursor in the Amount box when the pop-up opens.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try { await _amountInput.FocusAsync(); } catch { /* element not rendered yet */ }
+        }
+    }
+
+    private void Close() => Ui.CloseAdd();
+
+    // Validate and save the expense (card payments also come off the card balance).
+    private void Save()
+    {
+        var amount = Formatter.ParseAmount(_amount);
+        if (amount is null)
+        {
+            _error = "Enter an amount greater than £0.00";
+            return;
+        }
+        var merchant = string.IsNullOrWhiteSpace(_merchant) ? _category : _merchant.Trim();
+        var error = Store.AddExpense(merchant, _category, _date, amount.Value, _paidWith);
+        if (error is not null)
+        {
+            _error = error;
+            return;
+        }
+        _error = null;
+        _saved = true;
+    }
+
+    // ----- Category manager -----
+
+    // ----- Category manager -----
+    // Add a new category (ignored if empty or a duplicate).
+    private void AddCategory()
+    {
+        if (Store.AddCategory(_newCategory))
+            _newCategory = "";
+    }
+
+    private void NewCategoryKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AddCategory();
+    }
+
+    // Rename: start editing, save, or cancel with Escape.
+    private void StartEdit(int index, string name)
+    {
+        _editing = index;
+        _editedName = name;
+    }
+
+    private void SaveCategory(int index)
+    {
+        if (string.IsNullOrWhiteSpace(_editedName)) return;
+        var old = Store.Categories[index];
+        Store.RenameCategory(index, _editedName);
+        if (_category == old) _category = Store.Categories[index];
+        _editing = null;
+    }
+
+    private void EditKey(KeyboardEventArgs e, int index)
+    {
+        if (e.Key == "Enter") SaveCategory(index);
+        if (e.Key == "Escape") _editing = null;
+    }
+}

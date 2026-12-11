@@ -1,0 +1,79 @@
+@* ==========================================================================
+   Sidebar.razor
+   Left-hand menu on tablets and wide windows: navigation, tip card,
+   and the logged-in user with a Log out button.
+   ========================================================================== *@
+@inherits StoreComponent
+@inject AuthService Auth
+
+<aside class="sidebar">
+    <Brand />
+    @* ---------- Menu links ---------- *@
+    <nav class="side-nav" aria-label="Main navigation">
+        <p class="nav-label">Workspace</p>
+        @foreach (var link in Workspace)
+        {
+            <button class="nav-link @(CurrentPage == link.Id ? "active" : "")" @onclick="() => Go(link.Id)">
+                <Icon Name="@link.Icon" Size="19" />
+                <span>@link.Label</span>
+            </button>
+        }
+        <p class="nav-label nav-label-spaced">Money</p>
+        @foreach (var link in MoneyLinks)
+        {
+            <button class="nav-link @(CurrentPage == link.Id ? "active" : "")" @onclick="() => Go(link.Id)">
+                <Icon Name="@link.Icon" Size="19" />
+                <span>@link.Label</span>
+            </button>
+        }
+        <p class="nav-label nav-label-spaced">Capture</p>
+        <button class="nav-link @(CurrentPage == "scan" ? "active" : "")" @onclick='() => Go("scan")'>
+            <Icon Name="scan" Size="19" />
+            <span>Scan receipt</span>
+        </button>
+    </nav>
+
+    @* ---------- Tip card ---------- *@
+    <div class="sidebar-tip">
+        <span class="tip-icon">
+            <Icon Name="sparkles" Size="18" />
+        </span>
+        <strong>Smart insights</strong>
+        <p>Stay under budget with tips based on this month’s spending.</p>
+        <button @onclick='() => Go("reports")'>
+            View insights <Icon Name="chevron" Size="14" />
+        </button>
+    </div>
+
+    @* ---------- Logged-in user + Log out ---------- *@
+    <div class="profile-mini">
+        <span class="avatar">@Auth.Initials</span>
+        <span>
+            <strong>@Auth.FullName</strong>
+            <small>@("@" + Auth.Username) · card •••• @Store.Card.Last4</small>
+        </span>
+        <button class="row-menu" aria-label="Log out" title="Log out" @onclick="Logout">
+            <Icon Name="logout" Size="18" />
+        </button>
+    </div>
+</aside>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // Log out button: ask "Log out?" first (see LogoutConfirm.razor).
+    private void Logout() => Ui.AskLogout();
+
+    // Menu items: (page id, label, icon).
+    private static readonly (string Id, string Label, string Icon)[] Workspace =
+    {
+        ("overview", "Overview", "home"),
+        ("expenses", "Expenses", "receipt"),
+        ("reports", "Reports", "chart"),
+    };
+
+    private static readonly (string Id, string Label, string Icon)[] MoneyLinks =
+    {
+        ("wallet", "Wallet & card", "card"),
+        ("pay", "Tap to pay", "contactless"),
+    };
+}

@@ -1,0 +1,252 @@
+@* ==========================================================================
+   Pay.razor
+   Tap to pay ( /pay ) — a simulated contactless card machine.
+   Stage 1: enter shop + amount  →  Stage 2: tap animation  →
+   Stage 3: approved (saved as an expense) or declined.
+   ========================================================================== *@
+@page "/pay"
+@inherits StoreComponent
+
+@if (_stage == "tapping")
+{
+    <div class="page-content pay-page">
+        @* ---------- Stage 2: "hold near the card machine" animation ---------- *@
+        <section class="tap-stage">
+            <div class="tap-target">
+                <span class="pulse-ring"></span>
+                <span class="pulse-ring"></span>
+                <span class="pulse-ring"></span>
+                <span class="tap-icon"><Icon Name="contactless" Size="44" /></span>
+            </div>
+            <div>
+                <span class="tap-amount">@Formatter.Money(_paidAmount)</span>
+                <h2>Hold near the card machine…</h2>
+                <p>Paying @_paidMerchant with Pebble card •••• @Store.Card.Last4</p>
+            </div>
+        </section>
+    </div>
+}
+else if (_stage == "result" && _result is not null)
+{
+    <div class="page-content pay-page">
+        @* ---------- Stage 3: payment approved or declined ---------- *@
+        <article class="panel result-panel">
+            @if (_result.Approved)
+            {
+                <div class="success-state">
+                    <span><Icon Name="check" Size="28" /></span>
+                    <h2>@Formatter.Money(_paidAmount) paid</h2>
+                    <p>to @_paidMerchant with your Pebble card •••• @Store.Card.Last4. It’s been added to your expenses.</p>
+                    <div class="summary-lines result-lines">
+                        <p><span>Category</span><strong>@_category</strong></p>
+                        <p><span>Card balance</span><strong>@Formatter.Money(Store.Balance)</strong></p>
+                        @if (Store.HasBudget)
+                        {
+                            <p><span>Left in @Store.MonthShort budget</span><strong class="@(Store.BudgetLeft >= 0 ? "positive" : "negative")">@Formatter.Money(Store.BudgetLeft)</strong></p>
+                        }
+                    </div>
+                    <div class="result-actions">
+                        <button class="light-button" @onclick='() => Go("expenses")'>View expenses</button>
+                        <button class="primary-button" @onclick="Reset">Done</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="success-state declined">
+                    <span><Icon Name="close" Size="28" /></span>
+                    <h2>Payment declined</h2>
+                    <p>@_result.Message</p>
+                    <div class="result-actions">
+                        <button class="light-button" @onclick="TryAgain">Try again</button>
+                        @if (_result.Code == PaymentResult.NoBalance)
+                        {
+                            <button class="primary-button" @onclick='() => Ui.OpenSheet("topup")'><Icon Name="plus" Size="16" /> Add money</button>
+                        }
+                        else if (_result.Code == PaymentResult.Frozen)
+                        {
+                            <button class="primary-button" @onclick='() => Go("wallet")'>Go to wallet</button>
+                        }
+                    </div>
+                </div>
+            }
+        </article>
+    </div>
+}
+else
+{
+    <div class="page-content pay-page">
+        @* ---------- Stage 1: card machine form ---------- *@
+        <section class="welcome-row">
+            <div>
+                <p class="eyebrow">TAP TO PAY</p>
+                <h1>Pay with your card</h1>
+                <p>Enter what the shop’s card machine shows, then tap to pay. Balance: @Formatter.Money(Store.Balance)</p>
+            </div>
+        </section>
+
+        <section class="pay-layout">
+            <article class="panel terminal">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Card machine</h2>
+                        <p>Pick a shop or type its name</p>
+                    </div>
+                </div>
+
+                <div class="quick-picks">
+                    @foreach (var pick in Picks)
+                    {
+                        <button type="button" class="chip @(_merchant == pick.Name ? "active" : "")" @onclick="() => Pick(pick.Name, pick.Category)">@pick.Name</button>
+                    }
+                </div>
+
+                <label class="field">
+                    <span>Shop</span>
+                    <input placeholder="e.g. Corner Supermarket" @bind="_merchant" @bind:event="oninput" @bind:after="OnMerchantChanged" />
+                </label>
+                <label class="field">
+                    <span>Amount on the card machine</span>
+                    <div class="amount-input">
+                        <b>£</b>
+                        <input inputmode="decimal" placeholder="0.00" @bind="_amount" @bind:event="oninput" />
+                    </div>
+                </label>
+                <label class="field">
+                    <span>Category</span>
+                    <select @bind="_category" @bind:after="OnCategoryChanged">
+                        @foreach (var category in Store.Categories)
+                        {
+                            <option value="@category">@category</option>
+                        }
+                    </select>
+                </label>
+
+                @if (_error is not null)
+                {
+                    <span class="field-error">@_error</span>
+                }
+
+                <button class="primary-button pay-button" @onclick="Tap">
+                    <Icon Name="contactless" Size="20" />
+                    @(Amount is decimal a ? $"Tap to pay {Formatter.Money(a)}" : "Tap to pay")
+                </button>
+            </article>
+
+            <article class="pay-card-side">
+                <VirtualCardView />
+                @if (Store.Card.Frozen)
+                {
+                    <strong>Your card is frozen</strong>
+                    <p>Unfreeze it in Wallet before paying.</p>
+                    <button class="light-button" @onclick='() => Go("wallet")'>Go to wallet</button>
+                }
+                else if (Store.Balance <= 0)
+                {
+                    <strong>No money on your card yet</strong>
+                    <p>Add money from your bank to start paying.</p>
+                    <button class="light-button" @onclick='() => Ui.OpenSheet("topup")'><Icon Name="plus" Size="16" /> Add money</button>
+                }
+                else
+                {
+                    <strong>Ready to pay</strong>
+                    <p>Available balance @Formatter.Money(Store.Balance)@(Store.HasBudget ? $" · {Formatter.Money(Store.BudgetLeft)} left in budget" : "")</p>
+                }
+            </article>
+        </section>
+        <DemoNote Text="Demo: this screen simulates a contactless card machine. Real tap-to-pay needs a card issued by a licensed provider." />
+    </div>
+}
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // Quick-pick shops shown as chips: (name, category).
+    private static readonly (string Name, string Category)[] Picks =
+    {
+        ("Corner Supermarket", "Groceries"),
+        ("High Street Café", "Dining out"),
+        ("City Bus", "Transport"),
+        ("Local Pharmacy", "Health & wellness"),
+        ("Town Centre Shop", "Shopping"),
+    };
+
+    private string _stage = "setup";   // setup | tapping | result
+    private string _merchant = "";
+    private string _amount = "";
+    private string _category = "Groceries";
+    private bool _categoryTouched;
+    private string? _error;
+
+    private PaymentResult? _result;
+    private decimal _paidAmount;
+    private string _paidMerchant = "";
+
+    // Amount typed into the card machine (null if invalid).
+    private decimal? Amount => Formatter.ParseAmount(_amount);
+
+    // Chip tapped: fill in the shop and its category.
+    private void Pick(string name, string category)
+    {
+        _merchant = name;
+        _category = Store.Categories.Contains(category) ? category : ExpenseStore.GuessCategory(name, Store.Categories);
+        _categoryTouched = false;
+        _error = null;
+    }
+
+    // Typing a shop name suggests a category (until the user picks one).
+    private void OnMerchantChanged()
+    {
+        if (!_categoryTouched && !string.IsNullOrWhiteSpace(_merchant))
+            _category = ExpenseStore.GuessCategory(_merchant, Store.Categories);
+    }
+
+    private void OnCategoryChanged() => _categoryTouched = true;
+
+    // Stage 1 → 2 → 3: validate, show the tap animation, then ask the store to approve the payment.
+    private async Task Tap()
+    {
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_merchant))
+        {
+            _error = "Enter the shop name.";
+            return;
+        }
+        if (Amount is not decimal amount)
+        {
+            _error = "Enter the amount shown on the card machine.";
+            return;
+        }
+
+        _paidAmount = amount;
+        _paidMerchant = _merchant.Trim();
+        _stage = "tapping";
+
+        await Task.Delay(1600);   // the "tap" — waiting for the card machine
+
+        _result = Store.PayByCard(_paidMerchant, _category, amount);
+        if (_result.Approved)
+        {
+            try { Microsoft.Maui.Devices.HapticFeedback.Default.Perform(Microsoft.Maui.Devices.HapticFeedbackType.LongPress); }
+            catch { /* no haptics on this device */ }
+        }
+        _stage = "result";
+    }
+
+    // Declined: back to the form with the same details.
+    private void TryAgain()
+    {
+        _stage = "setup";
+        _result = null;
+    }
+
+    // Done: clear the form for the next payment.
+    private void Reset()
+    {
+        _stage = "setup";
+        _merchant = "";
+        _amount = "";
+        _result = null;
+        _categoryTouched = false;
+        _error = null;
+    }
+}

@@ -1,0 +1,35 @@
+@* ==========================================================================
+   VirtualCardView.razor
+   Picture of the virtual Pebble debit card (last 4 digits, holder,
+   expiry). Greyed out with a lock when the card is frozen.
+   ========================================================================== *@
+@inherits StoreComponent
+
+<div class="virtual-card @(Store.Card.Frozen ? "frozen" : "") @(Small ? "small" : "")">
+    <div class="vc-top">
+        <span class="vc-brand"><Icon Name="wallet" Size="16" /> Pebble</span>
+        <Icon Name="contactless" Size="24" />
+    </div>
+    <div class="vc-chip"></div>
+    <div class="vc-number">•••• •••• •••• @Store.Card.Last4</div>
+    <div class="vc-bottom">
+        <div>
+            <small>CARD HOLDER</small>
+            <strong>@Store.Card.HolderName</strong>
+        </div>
+        <div>
+            <small>EXPIRES</small>
+            <strong>@Store.Card.Expiry</strong>
+        </div>
+        <span class="vc-type">DEBIT · VIRTUAL</span>
+    </div>
+    @if (Store.Card.Frozen)
+    {
+        <div class="vc-frozen"><Icon Name="lock" Size="18" /> Card frozen</div>
+    }
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    [Parameter] public bool Small { get; set; }
+}

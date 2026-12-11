@@ -1,0 +1,233 @@
+@* ==========================================================================
+   AskAiPanel.razor
+   "Ask AI" chatbot. A floating button on the right opens a side panel where
+   the user can ask questions. Answers come from Ollama (a local LLM on the
+   user's own computer) through AiAssistantService, word by word.
+   The ⚙ button opens settings: Ollama server address and model.
+   ========================================================================== *@
+@using System.Net
+@using System.Text.RegularExpressions
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject AiAssistantService Ai
+@inject AuthService Auth
+@inject UiState Ui
+@inject IJSRuntime JS
+
+@* ---------- Floating "Ask AI" button (hidden while the panel is open) ---------- *@
+@if (!Ui.ShowAi)
+{
+    <button class="ai-fab" aria-label="Ask AI" @onclick="Open">
+        <Icon Name="sparkles" Size="18" /> <span>Ask AI</span>
+    </button>
+}
+else
+{
+    <div class="ai-backdrop" @onclick="Ui.CloseAi"></div>
+
+    <aside class="ai-panel" role="dialog" aria-label="Ask AI">
+        @* ---------- Panel header ---------- *@
+        <div class="ai-head">
+            <span class="ai-avatar"><Icon Name="sparkles" Size="18" /></span>
+            <div>
+                <strong>Ask AI</strong>
+                <small><i class="ai-dot @(Ai.Error is null ? "" : "offline")"></i> Ollama · @(string.IsNullOrEmpty(Ai.Model) ? "auto model" : Ai.Model)</small>
+            </div>
+            <button class="icon-button" aria-label="AI settings" title="Settings" @onclick="ToggleSettings"><Icon Name="settings" Size="17" /></button>
+            <button class="icon-button" aria-label="New chat" title="New chat" @onclick="Ai.Clear"><Icon Name="edit" Size="16" /></button>
+            <button class="icon-button" aria-label="Close" title="Close" @onclick="Ui.CloseAi"><Icon Name="close" Size="17" /></button>
+        </div>
+
+        @* ---------- Settings (server address + model) ---------- *@
+        @if (_showSettings)
+        {
+            <div class="ai-settings">
+                <label class="field">
+                    <span>Ollama server</span>
+                    <input autocapitalize="none" @bind="_url" @bind:event="oninput" />
+                    <span class="field-hint">Mac / iPhone simulator: http://localhost:11434 · Android emulator: http://10.0.2.2:11434</span>
+                </label>
+                <label class="field">
+                    <span>Model</span>
+                    @if (Ai.AvailableModels.Any())
+                    {
+                        <select @bind="_model">
+                            @foreach (var model in Ai.AvailableModels)
+                            {
+                                <option value="@model">@model</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <input placeholder="Tap “Check connection” to load your models" @bind="_model" @bind:event="oninput" />
+                    }
+                </label>
+                @if (_settingsMessage is not null)
+                {
+                    <span class="@(_settingsOk ? "field-hint ok" : "field-error")">@_settingsMessage</span>
+                }
+                <div class="form-actions">
+                    <button class="light-button" @onclick="CheckConnection" disabled="@_checking">@(_checking ? "Checking…" : "Check connection")</button>
+                    <button class="primary-button" @onclick="SaveSettings">Save</button>
+                </div>
+            </div>
+        }
+
+        @* ---------- Conversation ---------- *@
+        <div class="ai-messages" @ref="_messagesBox">
+            @if (!Ai.Messages.Any())
+            {
+                <div class="ai-welcome">
+                    <span class="ai-avatar big"><Icon Name="sparkles" Size="26" /></span>
+                    <h2>Hi @Auth.FirstName, how can I help?</h2>
+                    <p>Ask about your spending, your budget, ways to save, or how to use Pebble.</p>
+                    <div class="ai-suggestions">
+                        @foreach (var question in Suggestions)
+                        {
+                            <button class="chip" @onclick="() => Ask(question)">@question</button>
+                        }
+                    </div>
+                </div>
+            }
+
+            @foreach (var message in Ai.Messages)
+            {
+                <div class="ai-msg @message.Role">
+                    <div class="ai-bubble">
+                        @if (message.Content.Length == 0)
+                        {
+                            <span class="ai-typing"><i></i><i></i><i></i></span>
+                        }
+                        else
+                        {
+                            @Render(message.Content)
+                        }
+                    </div>
+                    <small>@message.Time.ToString("HH:mm", Formatter.Gb)</small>
+                </div>
+            }
+
+            @if (Ai.Error is not null)
+            {
+                <div class="ai-error">
+                    <Icon Name="close" Size="14" />
+                    <span>@Ai.Error</span>
+                </div>
+            }
+        </div>
+
+        @* ---------- Question box ---------- *@
+        <form class="ai-input" @onsubmit="Send">
+            <input placeholder="Ask about your spending…" @bind="_text" @bind:event="oninput" disabled="@Ai.IsBusy" />
+            @if (Ai.IsBusy)
+            {
+                <button type="button" class="ai-send stop" aria-label="Stop" @onclick="Ai.Stop"><Icon Name="close" Size="16" /></button>
+            }
+            else
+            {
+                <button type="submit" class="ai-send" aria-label="Send" disabled="@(string.IsNullOrWhiteSpace(_text))"><Icon Name="send" Size="16" /></button>
+            }
+        </form>
+        <p class="ai-foot">Runs on your own computer with Ollama — your data isn’t sent to the internet. AI can make mistakes.</p>
+    </aside>
+}
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // Ready-made questions shown before the first message.
+    private static readonly string[] Suggestions =
+    {
+        "How am I doing this month?",
+        "Where can I save money?",
+        "What did I spend most on?",
+        "How does tap to pay work?",
+    };
+
+    private ElementReference _messagesBox;
+    private string _text = "";
+    private bool _showSettings;
+    private string _url = "";
+    private string _model = "";
+    private bool _checking;
+    private string? _settingsMessage;
+    private bool _settingsOk;
+    private int _lastRenderedLength = -1;
+
+    // Re-draw when the conversation or the panel state changes.
+    protected override void OnInitialized()
+    {
+        Ai.Changed += Refresh;
+        Ui.Changed += Refresh;
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Ai.Changed -= Refresh;
+        Ui.Changed -= Refresh;
+    }
+
+    // Keep the newest message in view while the answer streams in.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!Ui.ShowAi) { _lastRenderedLength = -1; return; }
+        var length = Ai.Messages.Sum(m => m.Content.Length) + Ai.Messages.Count + (Ai.Error?.Length ?? 0);
+        if (length == _lastRenderedLength) return;
+        _lastRenderedLength = length;
+        try { await JS.InvokeVoidAsync("pebble.scrollToBottom", _messagesBox); } catch { }
+    }
+
+    private void Open() => Ui.OpenAi();
+
+    // Send the typed question.
+    private async Task Send()
+    {
+        var question = _text;
+        _text = "";
+        await Ai.SendAsync(question);
+    }
+
+    // Send a suggestion chip.
+    private Task Ask(string question) => Ai.SendAsync(question);
+
+    // ----- Settings -----
+    private void ToggleSettings()
+    {
+        _showSettings = !_showSettings;
+        _url = Ai.ServerUrl;
+        _model = Ai.Model;
+        _settingsMessage = null;
+    }
+
+    private async Task CheckConnection()
+    {
+        _checking = true;
+        _settingsMessage = null;
+        var error = await Ai.RefreshModelsAsync(_url);
+        _checking = false;
+        _settingsOk = error is null;
+        _settingsMessage = error ?? $"Connected — {Ai.AvailableModels.Count} model(s) found.";
+        if (error is null && !Ai.AvailableModels.Contains(_model))
+            _model = Ai.AvailableModels.First();
+    }
+
+    private void SaveSettings()
+    {
+        Ai.SaveSettings(_url, _model);
+        _showSettings = false;
+    }
+
+    // Light formatting for AI answers: **bold**, `code`, bullet lines and headings.
+    // The text is HTML-encoded first, so nothing from the AI can inject HTML.
+    private static MarkupString Render(string text)
+    {
+        var html = WebUtility.HtmlEncode(text);
+        html = Regex.Replace(html, @"(?m)^#{1,6}\s*", "");
+        html = Regex.Replace(html, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
+        html = Regex.Replace(html, @"`([^`]+)`", "<code>$1</code>");
+        html = Regex.Replace(html, @"(?m)^\s*[-*]\s+", "• ");
+        return new MarkupString(html);
+    }
+}

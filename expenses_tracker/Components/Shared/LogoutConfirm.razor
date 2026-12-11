@@ -1,0 +1,31 @@
+@* ==========================================================================
+   LogoutConfirm.razor
+   Small "Log out?" pop-up, shown when the user taps a Log out button.
+   - Cancel  → close the pop-up, stay logged in
+   - Log out → close everything, go to Home, log out (back to the Login screen)
+   ========================================================================== *@
+@inherits StoreComponent
+@inject AuthService Auth
+
+<div class="modal-backdrop" role="presentation" @onclick="Ui.CloseAll">
+    <section class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="logout-title" @onclick:stopPropagation="true">
+        <span class="confirm-icon"><Icon Name="logout" Size="22" /></span>
+        <h2 id="logout-title">Log out of Pebble?</h2>
+        <p>You’re signed in as <b>@Auth.Username</b>. You’ll need your username and password to log back in.</p>
+        <div class="confirm-actions">
+            <button class="light-button" @onclick="Ui.CloseAll">Cancel</button>
+            <button class="primary-button danger" @onclick="ConfirmLogout">Log out</button>
+        </div>
+    </section>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // Close every pop-up, return to Home (so the next login starts there), then log out.
+    private void ConfirmLogout()
+    {
+        Ui.CloseAll();
+        Go("overview");
+        Auth.Logout();
+    }
+}

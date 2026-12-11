@@ -1,0 +1,121 @@
+@* ==========================================================================
+   MonthStartPrompt.razor
+   Start-of-month guide. Appears once each month (after login) while no
+   budget has been set for the month — e.g. after tapping the 1st-of-month
+   notification. It walks the user through:
+     1. Fetch money from the bank (account name, sort code, account number)
+     2. Decide the month's budget
+     3. Start spending with the Pebble card
+   "Start my month" opens the budget sheet, which links the bank first if needed
+   and then moves the budget from the bank to the card (simulated).
+   ========================================================================== *@
+@inherits StoreComponent
+@inject AuthService Auth
+@inject MonthlyReminder Reminder
+
+@if (Visible)
+{
+    <div class="modal-backdrop" role="presentation" @onclick="Later">
+        <section class="modal month-guide" role="dialog" aria-modal="true" aria-labelledby="month-title" @onclick:stopPropagation="true">
+            @* ---------- Title ---------- *@
+            <span class="confirm-icon month"><Icon Name="calendar" Size="22" /></span>
+            <span class="sheet-step">@Store.MonthName.ToUpperInvariant()</span>
+            <h2 id="month-title">It’s a new month, @Auth.FirstName</h2>
+            <p>Three quick steps to get @Store.MonthShort started:</p>
+
+            @* ---------- The three steps ---------- *@
+            <ol class="month-steps">
+                <li class="@(Store.Bank is not null ? "done" : "")">
+                    <span>@(Store.Bank is not null ? "✓" : "1")</span>
+                    <div>
+                        <strong>Fetch money from your bank</strong>
+                        <small>@BankText</small>
+                    </div>
+                </li>
+                <li>
+                    <span>2</span>
+                    <div>
+                        <strong>Decide your budget</strong>
+                        <small>How much you want to spend in @Store.MonthShort</small>
+                    </div>
+                </li>
+                <li>
+                    <span>3</span>
+                    <div>
+                        <strong>Start spending</strong>
+                        <small>Tap your Pebble card at the card machine</small>
+                    </div>
+                </li>
+            </ol>
+
+            @* ---------- Monthly reminder option ---------- *@
+            @if (!Reminder.IsEnabled)
+            {
+                <label class="check-row">
+                    <input type="checkbox" @bind="_remind" />
+                    <span>Remind me with a notification on the 1st of every month</span>
+                </label>
+            }
+
+            <div class="confirm-actions">
+                <button class="light-button" @onclick="Later">Later</button>
+                <button class="primary-button" @onclick="StartMonth">Start my month</button>
+            </div>
+        </section>
+    </div>
+}
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    private const string DismissedKey = "month_guide_dismissed";
+
+    private bool _remind = true;
+    private string _dismissedMonth = "";
+
+    // Remember which month the guide was last closed for (so it shows once per month).
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        try { _dismissedMonth = Microsoft.Maui.Storage.Preferences.Default.Get(DismissedKey, ""); } catch { }
+    }
+
+    private string MonthKey => Store.MonthStart.ToString("yyyy-MM");
+
+    // Show only when this month has no budget yet, the guide wasn't closed this month,
+    // and no other pop-up is open.
+    private bool Visible =>
+        !Store.HasBudget &&
+        _dismissedMonth != MonthKey &&
+        !Ui.ShowAdd && Ui.Sheet is null && !Ui.ShowLogout && !Ui.ShowAi;
+
+    private string BankText => Store.Bank is null
+        ? "Link your bank with account name, sort code and account number"
+        : $"Linked: {Store.Bank.AccountName} · {Store.Bank.SortCode} · {Store.Bank.Masked}";
+
+    // "Later": close for this month (the Home banner still offers "Set budget").
+    private async Task Later()
+    {
+        Dismiss();
+        await TurnOnReminderIfTicked();
+    }
+
+    // "Start my month": open the budget sheet (bank → budget → money moved to the card).
+    private async Task StartMonth()
+    {
+        Dismiss();
+        await TurnOnReminderIfTicked();
+        Ui.OpenSheet("budget");
+    }
+
+    private void Dismiss()
+    {
+        _dismissedMonth = MonthKey;
+        try { Microsoft.Maui.Storage.Preferences.Default.Set(DismissedKey, MonthKey); } catch { }
+    }
+
+    private async Task TurnOnReminderIfTicked()
+    {
+        if (_remind && !Reminder.IsEnabled)
+            await Reminder.TurnOnAsync();
+    }
+}

@@ -1,0 +1,61 @@
+@* ==========================================================================
+   LiveClock.razor
+   Shows the real current time / date / month and updates every second.
+
+   Mode:
+     "full"    → THURSDAY 26 NOVEMBER 2026 · 12:17:05   (desktop header)
+     "compact" → 12:17 · Thu 26 November                (phone header)
+     "date"    → THURSDAY, 26 NOVEMBER 2026             (Home greeting)
+     "month"   → November 2026                          (month buttons)
+
+   When the day changes (midnight), it tells ExpenseStore, so every screen
+   re-draws and "this month" figures move to the new day / month by themselves.
+   ========================================================================== *@
+@implements IDisposable
+@inject ExpenseStore Store
+
+<span class="live-clock @Mode">@Text</span>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    /// <summary>"full", "compact", "date" or "month" (see the table above).</summary>
+    [Parameter] public string Mode { get; set; } = "full";
+
+    /// <summary>Older shortcut for Mode="compact".</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    private DateTime _now = AppClock.Now;
+    private DateTime _today = AppClock.Today;
+    private System.Threading.Timer? _timer;
+
+    // The text for the chosen mode (UK format).
+    private string Text => (Compact ? "compact" : Mode) switch
+    {
+        "compact" => _now.ToString("HH:mm · ddd d MMMM", Formatter.Gb),
+        "date" => _now.ToString("dddd, d MMMM yyyy", Formatter.Gb).ToUpperInvariant(),
+        "month" => _now.ToString("MMMM yyyy", Formatter.Gb),
+        _ => _now.ToString("dddd d MMMM yyyy · HH:mm:ss", Formatter.Gb).ToUpperInvariant(),
+    };
+
+    // Start a timer that ticks exactly on each new second.
+    protected override void OnInitialized()
+    {
+        var firstTick = 1000 - AppClock.Now.Millisecond;
+        _timer = new System.Threading.Timer(_ => Tick(), null, firstTick, 1000);
+    }
+
+    // Every second: update the time; at midnight also refresh the whole app.
+    private void Tick()
+    {
+        _now = AppClock.Now;
+        if (_now.Date != _today)
+        {
+            _today = _now.Date;
+            InvokeAsync(Store.RefreshForNewDay);
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    // Stop the timer when the component is removed.
+    public void Dispose() => _timer?.Dispose();
+}

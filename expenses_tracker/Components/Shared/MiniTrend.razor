@@ -1,0 +1,20 @@
+@* ==========================================================================
+   MiniTrend.razor
+   Small green badge with an up/down arrow, e.g. ▲ 8.4%.
+   ========================================================================== *@
+@if (!string.IsNullOrEmpty(Text))
+{
+    <span class="trend @Direction">
+        <Icon Name="@(Direction == "up" ? "arrowUp" : "arrowDown")" Size="13" />
+        @Text
+    </span>
+}
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    /// <summary>"up" or "down"</summary>
+    [Parameter] public string Direction { get; set; } = "up";
+
+    /// <summary>e.g. "8.4%". Nothing is shown when empty.</summary>
+    [Parameter] public string? Text { get; set; }
+}

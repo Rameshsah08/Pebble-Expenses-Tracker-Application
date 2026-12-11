@@ -1,0 +1,149 @@
+@* ==========================================================================
+   RegisterForm.razor
+   Register screen, split into two short steps so it isn't overwhelming:
+     Step 1 – Your details:     full name, username, password
+     Step 2 – Account recovery: email + security question (used by "Forgot")
+   After the account is created the user goes to the Login screen.
+   ========================================================================== *@
+@inject AuthService Auth
+
+@if (_created)
+{
+    @* ---------- Done ---------- *@
+    <div class="success-state">
+        <span><Icon Name="check" Size="28" /></span>
+        <h2>Account created</h2>
+        <p>Welcome, @_firstName! Log in with your username <b>@_createdUsername</b> and the password you just chose.</p>
+        <button class="primary-button auth-submit" @onclick="OnLogin">Go to login</button>
+    </div>
+}
+else if (_step == 1)
+{
+    @* ---------- Step 1: your details ---------- *@
+    <div class="auth-title">
+        <span class="sheet-step">STEP 1 OF 2</span>
+        <h1>Create your account</h1>
+        <p>Register once to keep your budget, card and expenses private on this phone.</p>
+    </div>
+
+    <form class="auth-form" @onsubmit="Next">
+        <label class="field">
+            <span>Full name</span>
+            <input placeholder="e.g. Alex Morgan" autocomplete="name" @bind="_fullName" @bind:event="oninput" />
+        </label>
+        <label class="field">
+            <span>Username</span>
+            <input placeholder="3–20 letters or numbers" autocomplete="username" autocapitalize="none" @bind="_username" @bind:event="oninput" />
+        </label>
+        <div class="field">
+            <span>Password</span>
+            <PasswordInput @bind-Value="_password" Placeholder="At least 8 characters" AutoComplete="new-password" />
+        </div>
+        <div class="field">
+            <span>Confirm password</span>
+            <PasswordInput @bind-Value="_confirm" Placeholder="Type it again" AutoComplete="new-password" />
+        </div>
+        <PasswordRules Password="@_password" Confirm="@_confirm" />
+
+        @if (_error is not null)
+        {
+            <span class="field-error auth-error">@_error</span>
+        }
+        <button type="submit" class="primary-button auth-submit">Continue</button>
+    </form>
+
+    @if (Auth.HasAccount)
+    {
+        <p class="auth-switch">Already registered? <button type="button" class="link-button" @onclick="OnLogin">Log in</button></p>
+    }
+}
+else
+{
+    @* ---------- Step 2: account recovery ---------- *@
+    <div class="auth-title">
+        <span class="sheet-step">STEP 2 OF 2</span>
+        <h1>Account recovery</h1>
+        <p>If you ever forget your username or password, these let you set new ones.</p>
+    </div>
+
+    <form class="auth-form" @onsubmit="Create">
+        <label class="field">
+            <span>Email address</span>
+            <input type="email" placeholder="you@example.com" autocomplete="email" @bind="_email" @bind:event="oninput" />
+        </label>
+        <label class="field">
+            <span>Security question</span>
+            <select @bind="_question">
+                @foreach (var question in AuthService.SecurityQuestions)
+                {
+                    <option value="@question">@question</option>
+                }
+            </select>
+        </label>
+        <label class="field">
+            <span>Your answer</span>
+            <input placeholder="Not case-sensitive" autocomplete="off" @bind="_answer" @bind:event="oninput" />
+        </label>
+
+        @if (_error is not null)
+        {
+            <span class="field-error auth-error">@_error</span>
+        }
+        <button type="submit" class="primary-button auth-submit">Create account</button>
+    </form>
+
+    <p class="auth-switch"><button type="button" class="link-button" @onclick="Back">← Back</button></p>
+}
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    [Parameter] public EventCallback OnLogin { get; set; }
+
+    private int _step = 1;
+
+    // Form fields
+    private string _fullName = "";
+    private string _username = "";
+    private string _password = "";
+    private string _confirm = "";
+    private string _email = "";
+    private string _question = AuthService.SecurityQuestions[0];
+    private string _answer = "";
+    private string? _error;
+
+    // Shown on the success message
+    private bool _created;
+    private string _firstName = "";
+    private string _createdUsername = "";
+
+    // Step 1 → 2: check name, username and password before moving on.
+    private void Next()
+    {
+        _error =
+            _fullName.Trim().Length < 2 ? "Enter your full name." :
+            AuthService.ValidateUsername(_username.Trim()) ??
+            AuthService.ValidatePassword(_password) ??
+            (_password != _confirm ? "The two passwords don’t match." : null);
+
+        if (_error is null) _step = 2;
+    }
+
+    // Step 2 → 1 (keeps what was typed).
+    private void Back()
+    {
+        _error = null;
+        _step = 1;
+    }
+
+    // Create the account (AuthService checks everything again), then show the success message.
+    private void Create()
+    {
+        _error = Auth.Register(_fullName, _email, _username, _password, _confirm, _question, _answer);
+        if (_error is not null) return;
+
+        _created = true;
+        _firstName = Auth.FirstName;
+        _createdUsername = Auth.Username;
+        _password = _confirm = _answer = "";
+    }
+}

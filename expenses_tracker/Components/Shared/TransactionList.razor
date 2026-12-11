@@ -1,0 +1,70 @@
+@* ==========================================================================
+   TransactionList.razor
+   List of expense rows (logo, merchant, category, date/time, amount)
+   with a ⋯ menu to delete. Used on Overview and Expenses.
+   ========================================================================== *@
+@inherits StoreComponent
+
+<div class="transaction-list">
+    @foreach (var expense in Visible)
+    {
+        <div class="transaction-row" @key="expense.Id">
+            <span class="merchant-logo @expense.Color">@expense.Symbol</span>
+            <span class="transaction-name">
+                <strong>@expense.Merchant</strong>
+                <small>@expense.Category · @Formatter.DateWithTime(expense.Date)@(expense.PaidWith == Expense.PaidByCard ? " · Pebble card" : "")</small>
+            </span>
+            <strong class="transaction-amount">−@Formatter.Money(expense.Amount)</strong>
+            <span class="row-menu-wrap">
+                <button class="row-menu"
+                        aria-label="@($"More options for {expense.Merchant}")"
+                        @onclick="() => ToggleMenu(expense.Id)">
+                    <Icon Name="more" Size="18" />
+                </button>
+                @if (_openMenu == expense.Id)
+                {
+                    <div class="row-popup">
+                        <button @onclick="() => Delete(expense.Id)">Delete</button>
+                    </div>
+                }
+            </span>
+        </div>
+    }
+    @if (!Visible.Any())
+    {
+        <p class="empty-state">@EmptyText</p>
+    }
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    /// <summary>Optional list to show; defaults to all expenses, newest first.</summary>
+    [Parameter] public IEnumerable<Expense>? Items { get; set; }
+
+    /// <summary>Show at most this many rows.</summary>
+    [Parameter] public int? Limit { get; set; }
+
+    /// <summary>Message shown when there is nothing to list.</summary>
+    [Parameter] public string EmptyText { get; set; } = "No expenses match your search.";
+
+    private Guid? _openMenu;
+
+    // Rows to show (optionally limited).
+    private List<Expense> Visible
+    {
+        get
+        {
+            var items = Items ?? Store.Sorted;
+            return (Limit is int n ? items.Take(n) : items).ToList();
+        }
+    }
+
+    // Open/close the ⋯ menu on a row, and delete (card payments are refunded).
+    private void ToggleMenu(Guid id) => _openMenu = _openMenu == id ? null : id;
+
+    private void Delete(Guid id)
+    {
+        _openMenu = null;
+        Store.DeleteExpense(id);
+    }
+}

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!--
+  ==========================================================================
+  index.html
+  The HTML page loaded inside the app's web view. Razor components are drawn
+  into <div id="app">. Styles: css/app.css.
+  ==========================================================================
+-->
+<html lang="en-GB">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>expenses_tracker</title>
+    <base href="/" />
+    <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+
+    <div id="app">
+        <!-- Shown for a moment while the app starts -->
+        <div style="min-height:100vh;display:grid;place-items:center;color:#6658e8;font-family:sans-serif;font-weight:800;">Pebble</div>
+    </div>
+
+    <div id="blazor-error-ui">
+        Something went wrong.
+        <a href="" class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+
+    <!-- Small helper called from C# (Ask AI): keep a scrolling list at the newest message -->
+    <script>
+        window.pebble = {
+            scrollToBottom: function (element) {
+                if (element) element.scrollTop = element.scrollHeight;
+            }
+        };
+    </script>
+
+    <!-- Starts Blazor inside the MAUI web view -->
+    <script src="_framework/blazor.webview.js" autostart="false"></script>
+
+</body>
+</html>

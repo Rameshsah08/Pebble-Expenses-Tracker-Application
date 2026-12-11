@@ -1,0 +1,44 @@
+@* ==========================================================================
+   Routes.razor
+   Entry point of the HTML user interface.
+   - Logged in      → the app (page router + main layout)
+   - Not logged in  → Register / Login / Forgot screens
+   ========================================================================== *@
+@inject AuthService Auth
+@inject ExpenseStore Store
+@implements IDisposable
+
+@if (Auth.IsLoggedIn)
+{
+    <Router AppAssembly="@typeof(MauiProgram).Assembly">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        </Found>
+    </Router>
+}
+else
+{
+    <AuthScreens />
+}
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // Re-draw when the user logs in or out, and check the real time once at start-up.
+    protected override void OnInitialized()
+    {
+        Auth.Changed += Refresh;
+        AppClock.Synced += OnClockSynced;
+        _ = AppClock.SyncAsync();
+    }
+
+    // The clock was corrected: refresh every screen (dates, greeting, "this month").
+    private void OnClockSynced() => InvokeAsync(Store.RefreshForNewDay);
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Auth.Changed -= Refresh;
+        AppClock.Synced -= OnClockSynced;
+    }
+}

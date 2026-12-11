@@ -1,0 +1,65 @@
+@* ==========================================================================
+   Header.razor
+   The bar at the top of every screen:
+   - phone:   logo · live time and date · log out
+   - desktop: live date and time + screen title · search · log out · Add expense
+   ========================================================================== *@
+@inherits StoreComponent
+
+<header class="topbar">
+    @* ---------- Logo (phones only) ---------- *@
+    <div class="mobile-brand">
+        <Brand />
+    </div>
+
+    @* ---------- Live date/time + screen title (desktop only) ---------- *@
+    <div class="header-title">
+        <p><LiveClock /></p>
+        <strong>@Title</strong>
+    </div>
+
+    @* ---------- Actions ---------- *@
+    <div class="top-actions">
+        <span class="clock-chip"><LiveClock Compact="true" /></span>
+
+        <label class="search">
+            <Icon Name="search" Size="18" />
+            <input aria-label="Search expenses"
+                   placeholder="Search transactions"
+                   @bind="Ui.Search"
+                   @bind:event="oninput"
+                   @onkeydown="OnSearchKey" />
+        </label>
+
+        <button class="icon-button" aria-label="Log out" title="Log out" @onclick="Logout">
+            <Icon Name="logout" Size="18" />
+        </button>
+
+        <button class="primary-button top-add" @onclick="Ui.OpenAdd">
+            <Icon Name="plus" Size="18" /> Add expense
+        </button>
+    </div>
+</header>
+
+@code {
+    // ----- Title for the current screen -----
+    private string Title => CurrentPage switch
+    {
+        "expenses" => "Expenses",
+        "reports" => "Reports",
+        "scan" => "Scan receipt",
+        "wallet" => "Wallet & card",
+        "pay" => "Tap to pay",
+        _ => "Overview",
+    };
+
+    // ----- Log out button: ask "Log out?" first (see LogoutConfirm.razor) -----
+    private void Logout() => Ui.AskLogout();
+
+    // ----- Pressing Enter in search jumps to the Expenses screen -----
+    private void OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && CurrentPage != "expenses")
+            Go("expenses");
+    }
+}

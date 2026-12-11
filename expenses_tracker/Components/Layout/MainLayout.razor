@@ -1,0 +1,48 @@
+@* ==========================================================================
+   MainLayout.razor
+   The frame around every screen: sidebar (wide screens), top header,
+   the page itself, bottom tab bar (phones), the Ask AI button/panel, the
+   "Log out?" confirmation, the start-of-month guide and any open pop-up sheet.
+   ========================================================================== *@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject UiState Ui
+@inject MonthlyReminder Reminder
+
+<div class="app-shell">
+    <Sidebar />
+    <main class="main">
+        <Header />
+        @Body
+    </main>
+    <MobileNav />
+    @if (Ui.ShowAdd)
+    {
+        <AddExpenseModal />
+    }
+    <AskAiPanel />
+    <MonthStartPrompt />
+    @if (Ui.ShowLogout)
+    {
+        <LogoutConfirm />
+    }
+    @if (Ui.Sheet is not null)
+    {
+        <WalletSheet @key="Ui.Sheet" />
+    }
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // Re-draw when a pop-up opens or closes, and re-book the monthly reminder
+    // (Android forgets alarms when the phone restarts).
+    protected override void OnInitialized()
+    {
+        Ui.Changed += Refresh;
+        _ = Reminder.RefreshAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Ui.Changed -= Refresh;
+}

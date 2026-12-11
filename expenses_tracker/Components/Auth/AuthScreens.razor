@@ -1,0 +1,51 @@
+@* ==========================================================================
+   AuthScreens.razor
+   The account screens shown before the app opens.
+   Switches between Register (first launch), Login and Forgot details.
+   ========================================================================== *@
+@inject AuthService Auth
+
+<div class="auth-shell">
+    <div class="auth-card">
+        <Brand />
+        @switch (_screen)
+        {
+            case "register":
+                <RegisterForm OnLogin='() => Show("login")' />
+                break;
+            case "forgot":
+                <ForgotForm OnBack='() => Show("login")' OnDone="ResetDone" />
+                break;
+            default:
+                <LoginForm OnForgot='() => Show("forgot")' Notice="@_notice" />
+                break;
+        }
+    </div>
+    <p class="auth-foot">Pebble · personal living expenses</p>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    private string _screen = "login";
+    private string? _notice;
+
+    // First launch shows Register; after that, Login.
+    protected override void OnInitialized()
+    {
+        _screen = Auth.HasAccount ? "login" : "register";
+    }
+
+    // Switch to another account screen.
+    private void Show(string screen)
+    {
+        _notice = null;
+        _screen = screen;
+    }
+
+    // After a successful reset, go back to Login with a confirmation message.
+    private void ResetDone()
+    {
+        _screen = "login";
+        _notice = $"Your login details were updated. Log in as {Auth.Username} with your new password.";
+    }
+}

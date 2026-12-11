@@ -1,0 +1,33 @@
+@* ==========================================================================
+   MobileNav.razor
+   Bottom tab bar on phones: Home · Expenses · [Tap to pay] · Wallet · Reports.
+   ========================================================================== *@
+@inherits StoreComponent
+
+<nav class="mobile-nav">
+    <button class="@Active("overview")" @onclick='() => Go("overview")'>
+        <Icon Name="home" Size="20" />
+        <span>Home</span>
+    </button>
+    <button class="@Active("expenses")" @onclick='() => Go("expenses")'>
+        <Icon Name="receipt" Size="20" />
+        <span>Expenses</span>
+    </button>
+    <button class="mobile-add @Active("pay")" aria-label="Tap to pay" @onclick='() => Go("pay")'>
+        <Icon Name="contactless" Size="22" />
+    </button>
+    <button class="@Active("wallet")" @onclick='() => Go("wallet")'>
+        <Icon Name="card" Size="20" />
+        <span>Wallet</span>
+    </button>
+    <button class="@Active("reports")" @onclick='() => Go("reports")'>
+        <Icon Name="chart" Size="20" />
+        <span>Reports</span>
+    </button>
+</nav>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // Highlights the tab for the current screen.
+    private string Active(string page) => CurrentPage == page ? "active" : "";
+}

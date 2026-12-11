@@ -1,0 +1,158 @@
+@* ==========================================================================
+   Reports.razor
+   Reports screen ( /reports ): monthly spend vs last month, insight,
+   spending by category, budget ring and recommendations.
+   ========================================================================== *@
+@page "/reports"
+@inherits StoreComponent
+
+<div class="page-content">
+    @* ---------- Page title ---------- *@
+    <section class="welcome-row">
+        <div>
+            <p class="eyebrow">MONTHLY REVIEW</p>
+            <h1>@Store.MonthShort report</h1>
+            <p>A clear look at where your money went and what to improve.</p>
+        </div>
+        <button class="date-button">
+            <Icon Name="calendar" Size="17" /> <LiveClock Mode="month" />
+        </button>
+    </section>
+
+    @* ---------- Monthly spend and insight ---------- *@
+    <section class="report-hero">
+        <div class="report-score">
+            <span>MONTHLY SPEND</span>
+            <strong>@Formatter.Money(Store.MonthSpent)</strong>
+            <p>
+                @if (Store.MonthChange is { } change)
+                {
+                    <MiniTrend Direction="@change.Direction" Text="@change.Text" />
+                    <span>@CompareText</span>
+                }
+                else
+                {
+                    <span>No spending in @Store.LastMonthShort to compare with</span>
+                }
+            </p>
+        </div>
+        <div class="report-divider"></div>
+        <div class="report-insight">
+            <span class="tip-icon"><Icon Name="sparkles" Size="20" /></span>
+            <div>
+                <span>PEBBLE INSIGHT</span>
+                <strong>@InsightTitle</strong>
+                <p>@InsightText</p>
+            </div>
+        </div>
+    </section>
+
+    @* ---------- Spending by category and budget ring ---------- *@
+    <section class="report-grid">
+        <article class="panel breakdown">
+            <div class="panel-heading">
+                <div>
+                    <h2>Spending by category</h2>
+                    <p>Where your money went this month</p>
+                </div>
+            </div>
+            @foreach (var item in Store.CategoryBreakdown)
+            {
+                <div class="breakdown-row">
+                    <span class="category-badge @item.Color"><i></i></span>
+                    <div>
+                        <span>@item.Label</span>
+                        <div class="category-track">
+                            <span class="@item.Color" style="width: @(item.Percent)%"></span>
+                        </div>
+                    </div>
+                    <strong>@Formatter.Money(item.Value)</strong>
+                    <small>@item.Percent%</small>
+                </div>
+            }
+            @if (!Store.CategoryBreakdown.Any())
+            {
+                <p class="empty-state">Nothing spent in @Store.MonthShort yet.</p>
+            }
+        </article>
+
+        <article class="panel monthly-summary">
+            <h2>Month at a glance</h2>
+            <div class="donut"
+                 aria-label="@($"{Store.BudgetUsedPercent} percent of budget used")"
+                 style="@DonutStyle">
+                <div>
+                    <strong>@(Store.HasBudget ? $"{Store.BudgetUsedPercent}%" : "–")</strong>
+                    <span>@(Store.HasBudget ? "of budget" : "no budget set")</span>
+                </div>
+            </div>
+            <div class="summary-lines">
+                <p><span>Budget</span><strong>@(Store.Budget is decimal b ? Formatter.Money(b) : "Not set")</strong></p>
+                <p><span>Spent</span><strong>@Formatter.Money(Store.MonthSpent)</strong></p>
+                <p><span>Remaining</span><strong class="@(Store.BudgetLeft >= 0 ? "positive" : "negative")">@(Store.HasBudget ? Formatter.Money(Store.BudgetLeft) : "–")</strong></p>
+                <p><span>Card balance</span><strong>@Formatter.Money(Store.Balance)</strong></p>
+                <p><span>Daily average</span><strong>@Formatter.Money(Store.DailyAverage)</strong></p>
+            </div>
+            <button class="light-button full" @onclick='() => Ui.OpenSheet("budget")'>
+                <Icon Name="edit" Size="16" /> @(Store.HasBudget ? "Edit budget" : "Set budget")
+            </button>
+        </article>
+    </section>
+
+    @* ---------- Recommendations ---------- *@
+    <article class="panel recommendations">
+        <div class="panel-heading">
+            <div>
+                <h2>Recommendations for @Store.NextMonthShort</h2>
+                <p>Small changes that can make a meaningful difference</p>
+            </div>
+        </div>
+        <div class="recommendation-grid">
+            <div>
+                <span class="recommend-icon orange"><Icon Name="wallet" Size="20" /></span>
+                <strong>@(TopCategory is null ? "Set weekly limits" : $"Cap {TopCategory.Label.ToLowerInvariant()}")</strong>
+                <p>@(TopCategory is null
+                        ? "A weekly limit for your biggest category keeps the month on track."
+                        : $"It’s {TopCategory.Percent}% of your spending. A weekly cap of {Formatter.Money(Math.Round(TopCategory.Value / 4 * 0.9m))} would save about {Formatter.Money(Math.Round(TopCategory.Value * 0.1m))}.")</p>
+            </div>
+            <div>
+                <span class="recommend-icon purple"><Icon Name="chart" Size="20" /></span>
+                <strong>Plan your grocery shop</strong>
+                <p>A weekly list can reduce unplanned purchases by 10–15%.</p>
+            </div>
+            <div>
+                <span class="recommend-icon mint"><Icon Name="card" Size="20" /></span>
+                <strong>Fund only what you plan to spend</strong>
+                <p>Move just your budget to the Pebble card at the start of @Store.NextMonthShort, and keep the rest in your bank.</p>
+            </div>
+        </div>
+    </article>
+</div>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    // Budget ring: % used (capped at 100) and colour (red when over budget).
+    private int Used => Store.HasBudget ? Math.Min(100, Store.BudgetUsedPercent) : 0;
+
+    private string DonutColor => Store.BudgetLeft < 0 ? "#d4574e" : "var(--accent)";
+
+    private string DonutStyle => $"background: conic-gradient({DonutColor} 0 {Used}%, #efeff4 {Used}% 100%)";
+
+    // "£142.30 more than October" text.
+    private string CompareText =>
+        $"{Formatter.Money(Math.Abs(Store.MonthSpent - Store.LastMonthSpent))} {(Store.MonthSpent >= Store.LastMonthSpent ? "more" : "less")} than {Store.LastMonthShort}";
+
+    // Biggest category this month, used by the first recommendation.
+    private CategorySummary? TopCategory => Store.CategoryBreakdown.FirstOrDefault();
+
+    // Insight card: on track / over budget / no budget yet.
+    private string InsightTitle =>
+        !Store.HasBudget ? $"Set a budget for {Store.MonthShort}" :
+        Store.BudgetLeft >= 0 ? $"You’re on track: {Formatter.Money(Store.BudgetLeft)} left" :
+        $"You’re {Formatter.Money(-Store.BudgetLeft)} over budget";
+
+    private string InsightText =>
+        !Store.HasBudget ? "Choose how much to spend this month and move it to your Pebble card to start tracking." :
+        Store.BudgetLeft >= 0 ? $"That’s about {Formatter.Money(Store.SafeDailySpend)} a day for the {Store.DaysLeft} days left this month." :
+        "Pause non-essential card payments, or raise your budget if this month needs more.";
+}

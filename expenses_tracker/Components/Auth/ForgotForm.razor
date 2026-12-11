@@ -1,0 +1,142 @@
+@* ==========================================================================
+   ForgotForm.razor
+   Forgot username or password — 3 steps:
+   1. find the account (email or username)
+   2. answer the security question
+   3. keep/change the username and set a new password
+   ========================================================================== *@
+@inject AuthService Auth
+
+<div class="auth-title">
+    <span class="sheet-step">STEP @StepNumber OF 3</span>
+    <h1>@Title</h1>
+    <p>@Subtitle</p>
+</div>
+
+@if (_step == "find")
+{
+    @* ---------- Step 1: find the account ---------- *@
+    <form class="auth-form" @onsubmit="Find">
+        <label class="field">
+            <span>Email address or username</span>
+            <input placeholder="you@example.com" autocomplete="email" autocapitalize="none" @bind="_identifier" @bind:event="oninput" />
+        </label>
+        @if (_error is not null)
+        {
+            <span class="field-error auth-error">@_error</span>
+        }
+        <button type="submit" class="primary-button auth-submit">Continue</button>
+    </form>
+}
+else if (_step == "verify")
+{
+    @* ---------- Step 2: security question ---------- *@
+    <form class="auth-form" @onsubmit="Verify">
+        <div class="question-box">
+            <small>YOUR SECURITY QUESTION</small>
+            @Auth.RecoveryQuestion
+        </div>
+        <label class="field">
+            <span>Your answer</span>
+            <input placeholder="Not case-sensitive" autocomplete="off" @bind="_answer" @bind:event="oninput" />
+        </label>
+        @if (_error is not null)
+        {
+            <span class="field-error auth-error">@_error</span>
+        }
+        <button type="submit" class="primary-button auth-submit">Check answer</button>
+    </form>
+}
+else
+{
+    @* ---------- Step 3: new username and password ---------- *@
+    <form class="auth-form" @onsubmit="Reset">
+        <label class="field">
+            <span>Username</span>
+            <input autocomplete="username" autocapitalize="none" @bind="_username" @bind:event="oninput" />
+            <span class="field-hint">This is your current username — keep it or change it.</span>
+        </label>
+        <div class="field">
+            <span>New password</span>
+            <PasswordInput @bind-Value="_password" Placeholder="At least 8 characters" AutoComplete="new-password" />
+        </div>
+        <div class="field">
+            <span>Confirm new password</span>
+            <PasswordInput @bind-Value="_confirm" Placeholder="Type it again" AutoComplete="new-password" />
+        </div>
+        <PasswordRules Password="@_password" Confirm="@_confirm" />
+        @if (_error is not null)
+        {
+            <span class="field-error auth-error">@_error</span>
+        }
+        <button type="submit" class="primary-button auth-submit">Save new details</button>
+    </form>
+}
+
+<p class="auth-switch"><button type="button" class="link-button" @onclick="Back">← Back to login</button></p>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    /// <summary>Called after the new username and password are saved.</summary>
+    [Parameter] public EventCallback OnDone { get; set; }
+
+    private string _step = "find";   // find | verify | reset
+    private string _identifier = "";
+    private string _answer = "";
+    private string _username = "";
+    private string _password = "";
+    private string _confirm = "";
+    private string? _error;
+
+    // Step number, title and subtitle for the current step.
+    private int StepNumber => _step switch { "find" => 1, "verify" => 2, _ => 3 };
+
+    private string Title => _step switch
+    {
+        "find" => "Forgot your details?",
+        "verify" => "Confirm it’s you",
+        _ => "Set new login details",
+    };
+
+    private string Subtitle => _step switch
+    {
+        "find" => "Enter the email address or username you registered with.",
+        "verify" => "Answer the security question you chose when you registered.",
+        _ => "Choose your username and a new password.",
+    };
+
+    // Step 1 → 2: check the email/username belongs to this device's account.
+    private void Find()
+    {
+        _error = Auth.StartRecovery(_identifier);
+        if (_error is null) _step = "verify";
+    }
+
+    // Step 2 → 3: check the security answer, then pre-fill the current username.
+    private void Verify()
+    {
+        _error = Auth.VerifyRecoveryAnswer(_answer);
+        if (_error is not null) return;
+        _answer = "";
+        _username = Auth.Username;
+        _step = "reset";
+    }
+
+    // Step 3: save the new username and password, then return to Login.
+    private async Task Reset()
+    {
+        _error = Auth.ResetCredentials(_username, _password, _confirm);
+        if (_error is not null) return;
+        _password = _confirm = "";
+        await OnDone.InvokeAsync();
+    }
+
+    // Leave the forgot flow and return to Login.
+    private async Task Back()
+    {
+        Auth.CancelRecovery();
+        await OnBack.InvokeAsync();
+    }
+}

@@ -1,0 +1,60 @@
+@* ==========================================================================
+   LoginForm.razor
+   Login screen: username + password and a link to the Forgot screen.
+   The app asks for login every time it opens (logins are never remembered).
+   ========================================================================== *@
+@inject AuthService Auth
+
+<div class="auth-title">
+    <h1>Welcome back</h1>
+    <p>Log in to your Pebble account to see your budget, card and expenses.</p>
+</div>
+
+@if (!string.IsNullOrEmpty(Notice))
+{
+    <div class="auth-notice"><Icon Name="check" Size="14" /> <span>@Notice</span></div>
+}
+
+<form class="auth-form" @onsubmit="Submit">
+    <label class="field">
+        <span>Username</span>
+        <input placeholder="Your username" autocomplete="username" autocapitalize="none" @bind="_username" @bind:event="oninput" />
+    </label>
+    <div class="field">
+        <span>Password</span>
+        <PasswordInput @bind-Value="_password" Placeholder="Your password" AutoComplete="current-password" />
+    </div>
+
+    <div class="auth-row end">
+        <button type="button" class="link-button" @onclick="OnForgot">Forgot username or password?</button>
+    </div>
+
+    @if (_error is not null)
+    {
+        <span class="field-error auth-error">@_error</span>
+    }
+    <button type="submit" class="primary-button auth-submit">Log in</button>
+</form>
+
+<p class="auth-switch">Your account is stored only on this device.</p>
+<p class="auth-version">Living Expenses Tracker · version @Microsoft.Maui.ApplicationModel.AppInfo.Current.VersionString</p>
+
+@* ========================= Logic (C#) ========================= *@
+@code {
+    [Parameter] public EventCallback OnForgot { get; set; }
+
+    /// <summary>Message shown above the form, e.g. after resetting the password.</summary>
+    [Parameter] public string? Notice { get; set; }
+
+    private string _username = "";
+    private string _password = "";
+    private string? _error;
+
+    // Try to log in; on failure show the error and clear the password.
+    private void Submit()
+    {
+        _error = Auth.Login(_username, _password);
+        if (_error is not null)
+            _password = "";
+    }
+}
