@@ -19,7 +19,7 @@ public class Expense
     public DateTime Date { get; set; } = AppClock.Today;
     public decimal Amount { get; set; }
 
-    /// <summary>"card" = paid with the Pebble virtual card (comes off the card balance); "cash" = cash or another card.</summary>
+    /// <summary>"card" = paid from the Pebble card balance (every new expense). "cash" only appears on older expenses saved before this change.</summary>
     public string PaidWith { get; set; } = PaidOther;
 
     /// <summary>CSS colour class used for the merchant badge: mint, orange, blue, violet, rose, purple.</summary>

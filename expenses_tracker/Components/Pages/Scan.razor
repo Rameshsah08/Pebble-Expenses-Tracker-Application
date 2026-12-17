@@ -38,7 +38,7 @@
                     <span class="merchant-logo mint">TM</span>
                     <div>
                         <strong>Tesco Market</strong>
-                        <small>@Formatter.Date(AppClock.Today) · @_items.Count items found · saved as paid outside your Pebble card</small>
+                        <small>@Formatter.Date(AppClock.Today) · @_items.Count items found · paid from your Pebble card</small>
                     </div>
                     <strong>@Formatter.Money(Total)</strong>
                 </div>
@@ -66,6 +66,10 @@
                         </span>
                         <strong>@Formatter.Money(item.Price)</strong>
                     </div>
+                }
+                @if (_error is not null)
+                {
+                    <span class="field-error">@_error</span>
                 }
                 <div class="scan-actions">
                     <button class="light-button" @onclick="Retake">Retake photo</button>
@@ -153,14 +157,28 @@ else
     // Go back to the camera frame.
     private void Retake() => _review = false;
 
-    // Save every item as an expense (paid outside the Pebble card), then open Expenses.
+    private string? _error;
+
+    // Save every item as an expense paid from the Pebble card, then open Expenses.
     private void SaveAll()
     {
+        if (Store.Card.Frozen)
+        {
+            _error = "Your card is frozen. Unfreeze it in Wallet to save these expenses.";
+            return;
+        }
+        if (Total > Store.Balance)
+        {
+            _error = $"This receipt is {Formatter.Money(Total)} but your card balance is {Formatter.Money(Store.Balance)}. Add money in Wallet first.";
+            return;
+        }
+
         foreach (var item in _items)
         {
             var category = item.Category == ReceiptItem.Unassigned ? "Other" : item.Category;
-            Store.AddExpense(item.Name, category, AppClock.Today, item.Price, Expense.PaidOther, symbol: "TM", color: "mint");
+            Store.AddExpense(item.Name, category, AppClock.Today, item.Price, symbol: "TM", color: "mint");
         }
+        _error = null;
         _review = false;
         Go("expenses");
     }

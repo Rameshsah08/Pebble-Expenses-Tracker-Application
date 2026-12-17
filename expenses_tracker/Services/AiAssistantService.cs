@@ -264,7 +264,7 @@ public class AiAssistantService
         sb.AppendLine("- Wallet: virtual Pebble card, Add money from the linked bank, To bank, Freeze/Unfreeze, card activity.");
         sb.AppendLine("- Tap to pay: purple button in the middle of the bottom bar. Enter shop + amount, tap. Approved payments become expenses.");
         sb.AppendLine("- Expenses: search, filter by month/category, delete with the ⋯ menu (card payments are refunded).");
-        sb.AppendLine("- Add expense: Home → Add manually, or Expenses → Add expense. Choose Pebble card or cash/other card.");
+        sb.AppendLine("- Add expense: Home → Add manually, or Expenses → Add expense. Every expense is taken from the Pebble card balance.");
         sb.AppendLine("- Reports: spending by category, budget ring, comparison with last month.");
         sb.AppendLine("- Scan receipt: Home → Scan a receipt. Forgot password: log out, then 'Forgot username or password?'.");
         sb.AppendLine();

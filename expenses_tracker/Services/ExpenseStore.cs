@@ -285,31 +285,32 @@ public class ExpenseStore
         return new(true, PaymentResult.Ok, "Payment approved", expense);
     }
 
-    /// <summary>Adds an expense by hand. With paidWith = "card" it also comes off the card balance.
+    /// <summary>Adds an expense. The money always comes off the Pebble card balance
+    /// (the money the user fetched from the bank), so spending and balance stay in step.
     /// Returns an error message, or null when OK.</summary>
     public string? AddExpense(string merchant, string category, DateTime date, decimal amount,
-                              string paidWith = Expense.PaidOther, string? symbol = null, string? color = null)
+                              string? symbol = null, string? color = null)
     {
-        if (paidWith == Expense.PaidByCard)
-        {
-            if (Card.Frozen) return "Your card is frozen. Choose “Cash or other card”, or unfreeze it in Wallet.";
-            if (amount > Balance) return $"Not enough money on your card (balance {Formatter.Money(Balance)}).";
-        }
+        merchant = (merchant ?? "").Trim();
+        if (amount <= 0) return "Enter an amount greater than £0.00.";
+        if (Card.Frozen) return "Your card is frozen. Unfreeze it in Wallet to spend.";
+        if (amount > Balance)
+            return $"Not enough money on your card (balance {Formatter.Money(Balance)}). Add money in Wallet first.";
 
-        var expense = CreateExpense(merchant, category, date, amount, paidWith, symbol, color);
-        if (paidWith == Expense.PaidByCard)
+        var expense = CreateExpense(merchant, category, date, amount, Expense.PaidByCard, symbol, color);
+        Wallet.Add(new WalletEntry
         {
-            Wallet.Add(new WalletEntry
-            {
-                Kind = WalletEntryKind.Payment,
-                Amount = expense.Amount,
-                Description = merchant,
-                ExpenseId = expense.Id,
-            });
-        }
+            Kind = WalletEntryKind.Payment,
+            Amount = expense.Amount,
+            Description = merchant,
+            ExpenseId = expense.Id,
+        });
         SaveAndNotify();
         return null;
     }
+
+    /// <summary>True when the card can pay this amount right now.</summary>
+    public bool CanSpend(decimal amount) => !Card.Frozen && amount > 0 && amount <= Balance;
 
     /// <summary>Deletes an expense. A card payment is refunded to the card.</summary>
     public void DeleteExpense(Guid id)

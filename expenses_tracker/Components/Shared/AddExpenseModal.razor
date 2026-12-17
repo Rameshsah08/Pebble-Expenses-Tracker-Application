@@ -74,7 +74,7 @@
                     <Icon Name="check" Size="28" />
                 </span>
                 <h2>Expense added</h2>
-                <p>@(_paidWith == Expense.PaidByCard ? "Paid with your Pebble card and added to your expenses." : "Added to your expenses.")</p>
+                <p>Taken from your Pebble card balance and added to your expenses.</p>
                 <button class="primary-button" @onclick="Close">Done</button>
             </div>
         }
@@ -111,13 +111,7 @@
                         <input type="date" @bind="_date" />
                     </label>
                 </div>
-                <label class="field">
-                    <span>Paid with</span>
-                    <select @bind="_paidWith">
-                        <option value="@Expense.PaidByCard">Pebble card •••• @Store.Card.Last4 (balance @Formatter.Money(Store.Balance))</option>
-                        <option value="@Expense.PaidOther">Cash or another card</option>
-                    </select>
-                </label>
+                <p class="field-hint spaced">Paid from your Pebble card · balance @Formatter.Money(Store.Balance)</p>
                 <label class="field">
                     <span>Merchant or description</span>
                     <input placeholder="e.g. Weekly shop" @bind="_merchant" @bind:event="oninput" />
@@ -142,19 +136,10 @@
     private string _amount = "";
     private string _category = "Groceries";
     private DateTime _date = AppClock.Today;
-    private string _paidWith = Expense.PaidOther;
     private string _merchant = "";
     private string? _error;
 
     private ElementReference _amountInput;
-
-    // Default to paying by card when the card has money.
-    protected override void OnInitialized()
-    {
-        base.OnInitialized();
-        if (Store.Balance > 0 && !Store.Card.Frozen)
-            _paidWith = Expense.PaidByCard;
-    }
 
     // Put the cursor in the Amount box when the pop-up opens.
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -167,7 +152,7 @@
 
     private void Close() => Ui.CloseAdd();
 
-    // Validate and save the expense (card payments also come off the card balance).
+    // Validate and save the expense (it comes off the card balance).
     private void Save()
     {
         var amount = Formatter.ParseAmount(_amount);
@@ -177,7 +162,7 @@
             return;
         }
         var merchant = string.IsNullOrWhiteSpace(_merchant) ? _category : _merchant.Trim();
-        var error = Store.AddExpense(merchant, _category, _date, amount.Value, _paidWith);
+        var error = Store.AddExpense(merchant, _category, _date, amount.Value);
         if (error is not null)
         {
             _error = error;

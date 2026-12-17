@@ -54,7 +54,7 @@ to their monthly expenses, and charts, reports and an **Ask AI** chatbot (a loca
 | **Wallet & card** | Virtual debit card · link bank (account name, sort code, account number) · add money · move to bank · freeze · card activity · reminder settings |
 | **Tap to pay** | Shop + amount → tap → approved (saved as an expense) or declined (frozen card / not enough money) |
 | **Expenses** | This month or all time · search · filter by category · delete (card payments are refunded) |
-| **Add expense** | Amount, category, date, merchant · paid with Pebble card or cash · add/rename categories |
+| **Add expense** | Amount, category, date, merchant · always paid from your Pebble card balance · add/rename categories |
 | **Reports** | Spending vs last month · by category · budget ring · tips |
 | **Scan receipt** | Simulated scan → review items → choose categories → save |
 | **Ask AI** | ✨ button → chat about your spending and the app, answered by Ollama on your computer |
