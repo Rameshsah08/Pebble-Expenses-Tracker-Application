@@ -93,6 +93,7 @@ else
     // Step number, title and subtitle for the current step.
     private int StepNumber => _step switch { "find" => 1, "verify" => 2, _ => 3 };
 
+    // Heading shown for the current step of the recovery flow.
     private string Title => _step switch
     {
         "find" => "Forgot your details?",
@@ -100,6 +101,7 @@ else
         _ => "Set new login details",
     };
 
+    // Explanatory text shown under the heading for the current step.
     private string Subtitle => _step switch
     {
         "find" => "Enter the email address or username you registered with.",

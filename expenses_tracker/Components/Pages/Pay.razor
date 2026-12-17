@@ -200,6 +200,7 @@ else
             _category = ExpenseStore.GuessCategory(_merchant, Store.Categories);
     }
 
+    // Remembers that the user picked a category, so it is no longer guessed from the shop name.
     private void OnCategoryChanged() => _categoryTouched = true;
 
     // Stage 1 → 2 → 3: validate, show the tap animation, then ask the store to approve the payment.

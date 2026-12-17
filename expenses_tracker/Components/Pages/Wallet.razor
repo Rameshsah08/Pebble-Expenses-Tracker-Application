@@ -220,6 +220,7 @@
         _ => "contactless",
     };
 
+    // Title for a card-activity row, based on the kind of movement.
     private static string TitleFor(WalletEntry entry) => entry.Kind switch
     {
         WalletEntryKind.TopUp => "Money added",

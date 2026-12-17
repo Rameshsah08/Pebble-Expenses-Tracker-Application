@@ -161,8 +161,10 @@ else
         Ui.Changed += Refresh;
     }
 
+    // Re-draws the panel when the chat or settings change.
     private void Refresh() => InvokeAsync(StateHasChanged);
 
+    // Stops listening to chat and UI changes when removed.
     public void Dispose()
     {
         Ai.Changed -= Refresh;
@@ -179,6 +181,7 @@ else
         try { await JS.InvokeVoidAsync("pebble.scrollToBottom", _messagesBox); } catch { }
     }
 
+    // Opens the Ask AI panel.
     private void Open() => Ui.OpenAi();
 
     // Send the typed question.
@@ -201,6 +204,7 @@ else
         _settingsMessage = null;
     }
 
+    // Contacts Ollama to check the address and load the installed models.
     private async Task CheckConnection()
     {
         _checking = true;
@@ -213,6 +217,7 @@ else
             _model = Ai.AvailableModels.First();
     }
 
+    // Saves the Ollama address and chosen model.
     private void SaveSettings()
     {
         Ai.SaveSettings(_url, _model);

@@ -30,8 +30,10 @@ public abstract class StoreComponent : ComponentBase, IDisposable
         }
     }
 
+    // Navigates to a page ("overview" is the home route "/").
     protected void Go(string page) => Nav.NavigateTo(page == "overview" ? "/" : "/" + page);
 
+    // Starts listening for data, pop-up and page changes so the component re-draws.
     protected override void OnInitialized()
     {
         Store.Changed += Refresh;
@@ -39,10 +41,13 @@ public abstract class StoreComponent : ComponentBase, IDisposable
         Nav.LocationChanged += OnLocationChanged;
     }
 
+    // Re-draws when the user moves to another page.
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => Refresh();
 
+    // Asks Blazor to re-draw this component on the UI thread.
     private void Refresh() => InvokeAsync(StateHasChanged);
 
+    // Stops listening for changes when the component is removed (avoids memory leaks).
     public virtual void Dispose()
     {
         Store.Changed -= Refresh;

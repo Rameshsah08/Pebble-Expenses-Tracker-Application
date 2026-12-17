@@ -62,6 +62,7 @@
     // Open/close the ⋯ menu on a row, and delete (card payments are refunded).
     private void ToggleMenu(Guid id) => _openMenu = _openMenu == id ? null : id;
 
+    // Deletes an expense (card payments are refunded to the card).
     private void Delete(Guid id)
     {
         _openMenu = null;

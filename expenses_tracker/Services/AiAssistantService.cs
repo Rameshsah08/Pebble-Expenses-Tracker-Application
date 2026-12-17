@@ -32,6 +32,7 @@ public class AiAssistantService
 
     public event Action? Changed;
 
+    // Receives the store and auth services from MAUI, loads settings and clears the chat on logout.
     public AiAssistantService(ExpenseStore store, AuthService auth)
     {
         _store = store;
@@ -57,11 +58,17 @@ public class AiAssistantService
 
     // ================= State shown in the panel =================
 
+    // The conversation shown in the panel.
     public List<ChatMessage> Messages { get; } = new();
+    // True while the AI is writing an answer.
     public bool IsBusy { get; private set; }
+    // Last error to show to the user (null when none).
     public string? Error { get; private set; }
+    // Address of the Ollama server.
     public string ServerUrl { get; private set; }
+    // Name of the model used for answers.
     public string Model { get; private set; }
+    // Models installed in Ollama (filled by RefreshModelsAsync).
     public List<string> AvailableModels { get; private set; } = new();
 
     /// <summary>
@@ -83,10 +90,12 @@ public class AiAssistantService
         }
     }
 
+    // Server address without a trailing slash.
     private string BaseUrl => ServerUrl.TrimEnd('/');
 
     // ================= Settings =================
 
+    // Saves the server address and model, and remembers them with Preferences.
     public void SaveSettings(string serverUrl, string model)
     {
         ServerUrl = string.IsNullOrWhiteSpace(serverUrl) ? DefaultUrl : serverUrl.Trim();
@@ -298,11 +307,13 @@ public class AiAssistantService
 
     // ================= Error messages =================
 
+    // Message explaining how to fix a connection problem.
     private static string ConnectionHelp(string url) =>
         $"Can’t reach Ollama at {url}. Check that Ollama is running on your computer (open the Ollama app, " +
         "or run “ollama serve” in Terminal). On the Android emulator the address is http://10.0.2.2:11434; " +
         "on a real phone use your computer’s Wi-Fi IP address and start Ollama with OLLAMA_HOST=0.0.0.0.";
 
+    // Turns an Ollama error reply into a friendly message.
     private string ReadOllamaError(string body, HttpStatusCode status)
     {
         try

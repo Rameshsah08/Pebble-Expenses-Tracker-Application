@@ -150,6 +150,7 @@
         }
     }
 
+    // Closes the Add-expense pop-up.
     private void Close() => Ui.CloseAdd();
 
     // Validate and save the expense (it comes off the card balance).
@@ -182,6 +183,7 @@
             _newCategory = "";
     }
 
+    // Pressing Enter in the new-category box adds the category.
     private void NewCategoryKey(KeyboardEventArgs e)
     {
         if (e.Key == "Enter") AddCategory();
@@ -194,6 +196,7 @@
         _editedName = name;
     }
 
+    // Saves the new name of the category being edited.
     private void SaveCategory(int index)
     {
         if (string.IsNullOrWhiteSpace(_editedName)) return;
@@ -203,6 +206,7 @@
         _editing = null;
     }
 
+    // Enter saves the edited category name; Escape cancels the edit.
     private void EditKey(KeyboardEventArgs e, int index)
     {
         if (e.Key == "Enter") SaveCategory(index);

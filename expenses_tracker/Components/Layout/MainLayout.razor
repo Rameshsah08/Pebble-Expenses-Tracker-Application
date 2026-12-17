@@ -42,7 +42,9 @@
         _ = Reminder.RefreshAsync();
     }
 
+    // Re-draws the layout when a pop-up opens or closes.
     private void Refresh() => InvokeAsync(StateHasChanged);
 
+    // Stops listening to UI changes when the layout is removed.
     public void Dispose() => Ui.Changed -= Refresh;
 }

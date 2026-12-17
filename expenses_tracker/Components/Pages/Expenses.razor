@@ -80,7 +80,9 @@
 
     // Filtering: search text + category + period (this month / all time).
     private bool IsFiltered => !string.IsNullOrWhiteSpace(Ui.Search) || _category != "All categories";
+    // Every expense that matches the search text, category and month/all-time filter.
     private List<Expense> Filtered => Store.Search(Ui.Search, _category, _period == "month").ToList();
+    // The part of the filtered list that is visible (grows with "Load more").
     private List<Expense> Shown => Filtered.Take(_pageSize).ToList();
 
     // Show 10 more rows.

@@ -13,6 +13,7 @@ namespace expenses_tracker;
 
 public static class MauiProgram
 {
+    // Creates and configures the app: UI host and shared services.
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();

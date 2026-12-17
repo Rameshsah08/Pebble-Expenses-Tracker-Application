@@ -34,6 +34,7 @@ public class UiState
         }
     }
 
+    // Opens the Add-expense pop-up (closing any money sheet).
     public void OpenAdd()
     {
         Sheet = null;
@@ -41,6 +42,7 @@ public class UiState
         Changed?.Invoke();
     }
 
+    // Closes the Add-expense pop-up.
     public void CloseAdd()
     {
         ShowAdd = false;
@@ -64,18 +66,21 @@ public class UiState
         Changed?.Invoke();
     }
 
+    // Opens the Ask AI panel.
     public void OpenAi()
     {
         ShowAi = true;
         Changed?.Invoke();
     }
 
+    // Closes the Ask AI panel.
     public void CloseAi()
     {
         ShowAi = false;
         Changed?.Invoke();
     }
 
+    // Opens a money sheet: "bank", "budget", "topup" or "withdraw".
     public void OpenSheet(string name)
     {
         ShowAdd = false;
@@ -83,6 +88,7 @@ public class UiState
         Changed?.Invoke();
     }
 
+    // Closes the money sheet.
     public void CloseSheet()
     {
         Sheet = null;

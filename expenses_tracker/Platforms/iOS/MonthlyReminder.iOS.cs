@@ -44,6 +44,7 @@ public partial class MonthlyReminder
         return true;
     }
 
+    // Asks the user to allow notifications; returns true if allowed.
     private static async Task<bool> AskPermissionAsync()
     {
         var result = await UNUserNotificationCenter.Current.RequestAuthorizationAsync(
@@ -51,6 +52,7 @@ public partial class MonthlyReminder
         return result.Item1;
     }
 
+    // Builds the notification's title, text and sound.
     private static UNMutableNotificationContent BuildContent() => new()
     {
         Title = Title,

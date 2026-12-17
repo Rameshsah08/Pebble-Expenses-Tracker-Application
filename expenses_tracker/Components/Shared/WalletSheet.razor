@@ -227,15 +227,18 @@
     // Amount typed (null if invalid), and how much must move to the card to cover the budget.
     private decimal? Amount => Formatter.ParseAmount(_amount);
 
+    // How much more must be moved from the bank so the card can cover the amount.
     private decimal TransferNeeded => Math.Max(0, (Amount ?? 0) - Store.Balance);
 
     // Display helpers: bank label, budget hint and the heading for each step.
     private string BankLabel => Store.Bank is null ? "Your bank" : $"{Store.Bank.AccountName} {Store.Bank.Masked}";
 
+    // Hint showing how the budget works out per day for the rest of the month.
     private string BudgetHint => Amount is decimal a && Store.DaysLeft > 0
         ? $"About {Formatter.Money(Math.Max(0, a - Store.MonthSpent) / Store.DaysLeft)} a day for the {Store.DaysLeft} days left in {Store.MonthShort}."
         : "Decide how much you want to spend this month on everyday living.";
 
+    // Icon for the heading of the current step.
     private string HeadingIcon => _step switch
     {
         "bank" => "bank",
@@ -243,6 +246,7 @@
         _ => "transfer",
     };
 
+    // Heading text of the current step.
     private string HeadingTitle => _step switch
     {
         "bank" => "Link your bank account",
@@ -251,6 +255,7 @@
         _ => "Move money to your bank",
     };
 
+    // Explanatory text of the current step.
     private string HeadingText => _step switch
     {
         "bank" => "The account you’ll fund your Pebble card from",
@@ -259,6 +264,7 @@
         _ => "Send unused card money back to your bank",
     };
 
+    // Closes the money pop-up.
     private void Close() => Ui.CloseSheet();
 
     // Validate and link the bank, then continue to the next step (or finish).

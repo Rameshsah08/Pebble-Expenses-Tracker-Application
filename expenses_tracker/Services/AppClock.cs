@@ -83,6 +83,7 @@ public static class AppClock
         }
     }
 
+    // Finds the UK time zone, or falls back to the phone's own zone.
     private static TimeZoneInfo FindUkZone()
     {
         try { return TimeZoneInfo.FindSystemTimeZoneById("Europe/London"); }

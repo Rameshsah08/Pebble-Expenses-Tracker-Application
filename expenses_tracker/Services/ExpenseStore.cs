@@ -28,7 +28,9 @@ public class ExpenseStore
 
     public event Action? Changed;
 
+    // Every saved expense.
     public List<Expense> Expenses { get; private set; } = new();
+    // Category names the user can choose from.
     public List<string> Categories { get; private set; } = new();
 
     /// <summary>Budget per month, keyed "yyyy-MM".</summary>
@@ -37,9 +39,12 @@ public class ExpenseStore
     /// <summary>Every movement on the card balance.</summary>
     public List<WalletEntry> Wallet { get; private set; } = new();
 
+    // The linked bank account, or null if none is linked.
     public LinkedBank? Bank { get; private set; }
+    // The Pebble virtual card.
     public VirtualCard Card { get; private set; } = new();
 
+    // Loads the saved data file when the app starts.
     public ExpenseStore()
     {
         _filePath = Path.Combine(FileSystem.AppDataDirectory, "expenses_tracker-data.json");
@@ -48,34 +53,51 @@ public class ExpenseStore
 
     // ================= Month =================
 
+    // First day of the current month.
     public DateTime MonthStart => new(AppClock.Today.Year, AppClock.Today.Month, 1);
+    // Current month and year, e.g. "December 2026".
     public string MonthName => MonthStart.ToString("MMMM yyyy", Formatter.Gb);
+    // Current month name, e.g. "December".
     public string MonthShort => MonthStart.ToString("MMMM", Formatter.Gb);
+    // Previous month name.
     public string LastMonthShort => MonthStart.AddMonths(-1).ToString("MMMM", Formatter.Gb);
+    // Next month name.
     public string NextMonthShort => MonthStart.AddMonths(1).ToString("MMMM", Formatter.Gb);
+    // Number of days in the current month.
     public int DaysInMonth => DateTime.DaysInMonth(MonthStart.Year, MonthStart.Month);
+    // Days left in the month, counting today.
     public int DaysLeft => DaysInMonth - AppClock.Today.Day + 1;
 
     /// <summary>Called by the live clock at midnight: re-draws every screen so the
     /// date, "this month" figures and budget move to the new day / month.</summary>
     public void RefreshForNewDay() => Changed?.Invoke();
 
+    // Key used to store a month's budget, e.g. "2026-12".
     private static string KeyFor(DateTime month) => month.ToString("yyyy-MM");
+    // True when the date falls in the same month and year as the given month.
     private static bool InMonth(DateTime date, DateTime month) => date.Year == month.Year && date.Month == month.Month;
 
     // ================= Spending figures =================
 
+    // All expenses, newest first.
     public IEnumerable<Expense> Sorted =>
         Expenses.OrderByDescending(e => e.Date.Date).ThenByDescending(e => e.CreatedAt);
 
+    // Expenses made in the current month.
     public List<Expense> MonthExpenses => Expenses.Where(e => InMonth(e.Date, MonthStart)).ToList();
 
+    // Total spent in the given month.
     public decimal SpentIn(DateTime month) => Expenses.Where(e => InMonth(e.Date, month)).Sum(e => e.Amount);
+    // Total spent this month.
     public decimal MonthSpent => SpentIn(MonthStart);
+    // Total spent last month.
     public decimal LastMonthSpent => SpentIn(MonthStart.AddMonths(-1));
 
+    // Number of expenses this month.
     public int TransactionCount => MonthExpenses.Count;
+    // Biggest single expense this month.
     public decimal LargestExpense => MonthExpenses.Select(e => e.Amount).DefaultIfEmpty(0).Max();
+    // Average spent per day so far this month.
     public decimal DailyAverage => Math.Round(MonthSpent / Math.Max(1, AppClock.Today.Day), 2);
 
     /// <summary>Spending change vs last month, e.g. ("up", "8.4%"). Null when there's nothing to compare.</summary>
@@ -90,6 +112,7 @@ public class ExpenseStore
         }
     }
 
+    // This month's spending grouped by category, biggest first.
     public IReadOnlyList<CategorySummary> CategoryBreakdown =>
         MonthExpenses
             .GroupBy(e => e.Category)
@@ -98,8 +121,10 @@ public class ExpenseStore
             .Select(x => new CategorySummary(x.Label, x.Total, ShareOfMonth(x.Total), ColorFor(x.Label)))
             .ToList();
 
+    // The four biggest categories this month.
     public IReadOnlyList<CategorySummary> TopCategories => CategoryBreakdown.Take(4).ToList();
 
+    // A value as a whole-number percentage of this month's spending.
     public int ShareOfMonth(decimal value) =>
         MonthSpent == 0 ? 0 : (int)Math.Round(value / MonthSpent * 100);
 
@@ -110,6 +135,7 @@ public class ExpenseStore
             .Select(m => (m.ToString("MMM", Formatter.Gb), SpentIn(m)))
             .ToList();
 
+    // Finds expenses by search text and category, optionally only this month.
     public IEnumerable<Expense> Search(string? text, string? category, bool thisMonthOnly)
     {
         var query = Sorted;
@@ -129,18 +155,24 @@ public class ExpenseStore
 
     // ================= Budget =================
 
+    // This month's budget, or null if none has been set.
     public decimal? Budget => Budgets.TryGetValue(KeyFor(MonthStart), out var b) ? b : null;
+    // True when this month has a budget.
     public bool HasBudget => Budget is not null;
+    // The budget, or 0 when none is set (keeps the maths simple).
     private decimal BudgetOrZero => Budget ?? 0;
 
+    // Percentage of the budget spent so far (0 when there is no budget).
     public int BudgetUsedPercent =>
         BudgetOrZero <= 0 ? 0 : (int)Math.Round(MonthSpent / BudgetOrZero * 100, MidpointRounding.AwayFromZero);
 
+    // Money left in the budget (negative when over budget).
     public decimal BudgetLeft => BudgetOrZero - MonthSpent;
 
     /// <summary>How much can be spent per day for the rest of the month and still stay on budget.</summary>
     public decimal SafeDailySpend => DaysLeft > 0 ? Math.Round(Math.Max(0, BudgetLeft) / DaysLeft, 2) : 0;
 
+    // Sets this month's budget and saves.
     public void SetBudget(decimal amount)
     {
         Budgets[KeyFor(MonthStart)] = Math.Round(amount, 2);
@@ -149,15 +181,19 @@ public class ExpenseStore
 
     // ================= Card balance =================
 
+    // Money on the card: the sum of every wallet movement.
     public decimal Balance => Wallet.Sum(w => w.Signed);
 
+    // Total moved onto the card from the bank this month.
     public decimal MonthAddedToCard =>
         Wallet.Where(w => w.Kind == WalletEntryKind.TopUp && InMonth(w.Date, MonthStart)).Sum(w => w.Amount);
 
+    // Card activity, newest first.
     public IEnumerable<WalletEntry> WalletHistory => Wallet.OrderByDescending(w => w.Date);
 
     // ================= Profile (from the linked bank account) =================
 
+    // Name shown for the user (the name on the linked bank account).
     public string FullName => Bank?.AccountName ?? "Your account";
 
     public string FirstName
@@ -212,6 +248,7 @@ public class ExpenseStore
         return null;
     }
 
+    // Removes the linked bank account and its stored account number.
     public void UnlinkBank()
     {
         try { SecureStorage.Default.Remove(AccountNumberKey); } catch { }
@@ -253,6 +290,7 @@ public class ExpenseStore
         return null;
     }
 
+    // Freezes or unfreezes the card (a frozen card cannot pay).
     public void SetCardFrozen(bool frozen)
     {
         Card.Frozen = frozen;
@@ -352,6 +390,7 @@ public class ExpenseStore
 
     // ================= Categories =================
 
+    // Adds a category. Returns false if it is empty or already exists.
     public bool AddCategory(string name)
     {
         name = name.Trim();
@@ -362,6 +401,7 @@ public class ExpenseStore
         return true;
     }
 
+    // Renames a category and updates every expense that used the old name.
     public void RenameCategory(int index, string newName)
     {
         newName = newName.Trim();
@@ -375,6 +415,7 @@ public class ExpenseStore
 
     // ================= Helpers =================
 
+    // Badge colour for a category (known categories have fixed colours).
     public string ColorFor(string category) => category switch
     {
         "Groceries" => "mint",
@@ -385,6 +426,7 @@ public class ExpenseStore
         _ => Palette[Math.Max(0, Categories.IndexOf(category)) % Palette.Length],
     };
 
+    // Two-letter badge text from the shop name, e.g. "Tesco Market" gives "TM".
     public static string MakeSymbol(string merchant)
     {
         var words = merchant.Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -414,6 +456,7 @@ public class ExpenseStore
         return categories.Contains("Other") ? "Other" : categories.FirstOrDefault() ?? "Other";
     }
 
+    // Gives the card a random last-4 and an expiry date three years ahead if it has none yet.
     private void EnsureCard()
     {
         if (string.IsNullOrEmpty(Card.Last4))
@@ -429,15 +472,23 @@ public class ExpenseStore
 
     private class SaveFile
     {
+        // File format version, for future changes.
         public int Version { get; set; } = 2;
+        // Saved expenses.
         public List<Expense>? Expenses { get; set; }
+        // Saved category names.
         public List<string>? Categories { get; set; }
+        // Saved budgets, one per month.
         public Dictionary<string, decimal>? Budgets { get; set; }
+        // Saved card activity.
         public List<WalletEntry>? Wallet { get; set; }
+        // Saved bank account details (last 4 digits only).
         public LinkedBank? Bank { get; set; }
+        // Saved card details.
         public VirtualCard? Card { get; set; }
     }
 
+    // Reads the data file; starts with empty data if it is missing or unreadable.
     private void Load()
     {
         try
@@ -472,6 +523,7 @@ public class ExpenseStore
         EnsureCard();
     }
 
+    // Writes everything to the data file, then tells every screen to re-draw.
     private void SaveAndNotify()
     {
         try
@@ -494,6 +546,7 @@ public class ExpenseStore
         Changed?.Invoke();
     }
 
+    // The categories a new user starts with.
     private static List<string> DefaultCategories() => new()
     {
         "Groceries", "Dining out", "Transport", "Bills & utilities", "Shopping", "Rent",

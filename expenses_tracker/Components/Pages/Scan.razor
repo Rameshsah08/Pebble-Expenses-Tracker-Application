@@ -135,6 +135,7 @@ else
     // Receipt total and the sample items the simulated scan "finds".
     private decimal Total => _items.Sum(i => i.Price);
 
+    // The sample items the simulated receipt scan "finds".
     private static List<ReceiptItem> SampleItems() => new()
     {
         new("Semi-skimmed milk", "Groceries", 1.55m),

@@ -67,6 +67,7 @@ public partial class MonthlyReminder
         return ok;
     }
 
+    // Cancels the monthly reminder and turns the setting off.
     public void TurnOff()
     {
         try { PlatformCancel(); } catch { }

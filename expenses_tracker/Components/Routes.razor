@@ -37,6 +37,7 @@ else
     // Every time the user logs in, check the real time again so the app never shows an old date.
     private bool _wasLoggedIn;
 
+    // Re-draws on login/logout; also re-checks the real time right after a login.
     private void Refresh()
     {
         if (Auth.IsLoggedIn && !_wasLoggedIn) _ = AppClock.SyncAsync();
@@ -44,6 +45,7 @@ else
         InvokeAsync(StateHasChanged);
     }
 
+    // Stops listening to login and clock events when removed.
     public void Dispose()
     {
         Auth.Changed -= Refresh;

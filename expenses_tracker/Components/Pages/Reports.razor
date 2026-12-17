@@ -134,8 +134,10 @@
     // Budget ring: % used (capped at 100) and colour (red when over budget).
     private int Used => Store.HasBudget ? Math.Min(100, Store.BudgetUsedPercent) : 0;
 
+    // Ring colour: red when over budget, otherwise the accent colour.
     private string DonutColor => Store.BudgetLeft < 0 ? "#d4574e" : "var(--accent)";
 
+    // CSS that draws the budget ring (a conic gradient filled to the percentage used).
     private string DonutStyle => $"background: conic-gradient({DonutColor} 0 {Used}%, #efeff4 {Used}% 100%)";
 
     // "£142.30 more than October" text.
@@ -151,6 +153,7 @@
         Store.BudgetLeft >= 0 ? $"You’re on track: {Formatter.Money(Store.BudgetLeft)} left" :
         $"You’re {Formatter.Money(-Store.BudgetLeft)} over budget";
 
+    // Short insight sentence shown on the dark summary card.
     private string InsightText =>
         !Store.HasBudget ? "Choose how much to spend this month and move it to your Pebble card to start tracking." :
         Store.BudgetLeft >= 0 ? $"That’s about {Formatter.Money(Store.SafeDailySpend)} a day for the {Store.DaysLeft} days left this month." :

@@ -79,6 +79,7 @@
         try { _dismissedMonth = Microsoft.Maui.Storage.Preferences.Default.Get(DismissedKey, ""); } catch { }
     }
 
+    // "yyyy-MM" key of the current month, used to remember the guide was dismissed.
     private string MonthKey => Store.MonthStart.ToString("yyyy-MM");
 
     // Show only when this month has no budget yet, the guide wasn't closed this month,
@@ -88,6 +89,7 @@
         _dismissedMonth != MonthKey &&
         !Ui.ShowAdd && Ui.Sheet is null && !Ui.ShowLogout && !Ui.ShowAi;
 
+    // Text describing the linked bank account for the guide's first step.
     private string BankText => Store.Bank is null
         ? "Link your bank with account name, sort code and account number"
         : $"Linked: {Store.Bank.AccountName} · {Store.Bank.SortCode} · {Store.Bank.Masked}";
@@ -107,12 +109,14 @@
         Ui.OpenSheet("budget");
     }
 
+    // Hides the guide for this month.
     private void Dismiss()
     {
         _dismissedMonth = MonthKey;
         try { Microsoft.Maui.Storage.Preferences.Default.Set(DismissedKey, MonthKey); } catch { }
     }
 
+    // Turns on the monthly reminder if the user left the tick box ticked.
     private async Task TurnOnReminderIfTicked()
     {
         if (_remind && !Reminder.IsEnabled)

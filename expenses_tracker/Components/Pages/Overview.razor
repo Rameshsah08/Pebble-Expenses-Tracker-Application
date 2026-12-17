@@ -268,6 +268,7 @@
     // SVG path for the line, and the same path closed at the bottom for the shaded area.
     private string LinePath => "M" + string.Join(" L", Points.Select(p => $"{P(p.X)} {P(p.Y)}"));
 
+    // Closes the line chart path down to the baseline so it can be filled as an area.
     private string AreaPath => LinePath + " L620 200 L0 200Z";
 
     // Number formatting for SVG (always uses a dot as the decimal point).

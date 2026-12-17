@@ -47,6 +47,7 @@ public class AuthService
 
     public event Action? Changed;
 
+    // Loads the saved account. The user is never logged in at start-up.
     public AuthService()
     {
         _filePath = Path.Combine(FileSystem.AppDataDirectory, "pebble-account.json");
@@ -57,11 +58,16 @@ public class AuthService
         IsLoggedIn = false;
     }
 
+    // True when an account has been registered on this device.
     public bool HasAccount => _account is not null;
+    // True while the user is logged in.
     public bool IsLoggedIn { get; private set; }
 
+    // The user's full name (empty if no account).
     public string FullName => _account?.FullName ?? "";
+    // The user's username (empty if no account).
     public string Username => _account?.Username ?? "";
+    // The user's email (empty if no account).
     public string Email => _account?.Email ?? "";
 
     public string FirstName
@@ -149,6 +155,7 @@ public class AuthService
         return null;
     }
 
+    // Logs the user out and tells the screens to show the Login page.
     public void Logout()
     {
         IsLoggedIn = false;
@@ -238,6 +245,7 @@ public class AuthService
         return null;
     }
 
+    // Forgets any recovery progress (used when the user cancels).
     public void CancelRecovery()
     {
         _recoveryFound = false;
@@ -246,6 +254,7 @@ public class AuthService
 
     // ================= Validation =================
 
+    // Checks a username; returns an error message or null when valid.
     public static string? ValidateUsername(string username)
     {
         if (username.Length < 3 || username.Length > 20) return "Username must be 3–20 characters.";
@@ -253,6 +262,7 @@ public class AuthService
         return null;
     }
 
+    // Checks a password (8+ characters, a letter and a number); returns an error or null.
     public static string? ValidatePassword(string password)
     {
         password ??= "";
@@ -262,11 +272,13 @@ public class AuthService
         return null;
     }
 
+    // Checks the email looks valid; returns an error or null.
     public static string? ValidateEmail(string email) =>
         Regex.IsMatch(email ?? "", @"^[^@\s]+@[^@\s]+\.[^@\s]+$") ? null : "Enter a valid email address.";
 
     // ================= Helpers =================
 
+    // Returns a "try again later" message while login is locked, otherwise null.
     private string? LockMessage()
     {
         if (_lockedUntil is DateTime until && until > DateTime.Now)
@@ -279,6 +291,7 @@ public class AuthService
         return null;
     }
 
+    // Counts a wrong attempt and locks login after too many.
     private void RegisterFailure()
     {
         _failedAttempts++;
@@ -286,15 +299,18 @@ public class AuthService
             _lockedUntil = DateTime.Now.Add(LockTime);
     }
 
+    // Makes security answers case-insensitive and ignores extra spaces.
     private static string NormaliseAnswer(string? answer) =>
         Regex.Replace((answer ?? "").Trim().ToLowerInvariant(), @"\s+", " ");
 
+    // Hashes a secret with a new random salt. Returns the hash and salt (Base64).
     private static (string Hash, string Salt) HashNew(string secret)
     {
         var salt = RandomNumberGenerator.GetBytes(16);
         return (Convert.ToBase64String(Derive(secret, salt)), Convert.ToBase64String(salt));
     }
 
+    // Checks a secret against a stored hash and salt (in fixed time, to resist timing attacks).
     private static bool Verify(string secret, string hash, string salt)
     {
         try
@@ -309,9 +325,11 @@ public class AuthService
         }
     }
 
+    // Runs PBKDF2-SHA256 to turn a secret and salt into a 32-byte hash.
     private static byte[] Derive(string secret, byte[] salt) =>
         Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(secret), salt, Iterations, HashAlgorithmName.SHA256, 32);
 
+    // Reads the account from the JSON file (no account if missing or unreadable).
     private void Load()
     {
         try
@@ -325,6 +343,7 @@ public class AuthService
         }
     }
 
+    // Writes the account to the JSON file.
     private void Save()
     {
         try

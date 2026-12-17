@@ -25,6 +25,7 @@ public partial class MonthlyReminder
     private const int NotificationId = 4101;
     private const int PermissionRequestCode = 4102;
 
+    // The Android application context, needed for alarms and notifications.
     private static Context AppContext => Microsoft.Maui.ApplicationModel.Platform.AppContext;
 
     // ----- Schedule the next reminder -----
@@ -117,6 +118,7 @@ public partial class MonthlyReminder
         NotificationManagerCompat.From(context).Notify(NotificationId, notification);
     }
 
+    // The intent the alarm fires: it is delivered to the receiver below.
     private static PendingIntent AlarmIntent(Context context)
     {
         var intent = new Intent(context, typeof(MonthlyReminderReceiver));
@@ -129,6 +131,7 @@ public partial class MonthlyReminder
 [BroadcastReceiver(Enabled = true, Exported = false)]
 public class MonthlyReminderReceiver : BroadcastReceiver
 {
+    // Called by Android when the alarm fires: shows the notification.
     public override void OnReceive(Context? context, Intent? intent)
     {
         if (context is null) return;

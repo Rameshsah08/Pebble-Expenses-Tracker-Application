@@ -13,13 +13,17 @@ namespace expenses_tracker.Models;
 /// </summary>
 public class LinkedBank
 {
+    // Name on the bank account.
     public string AccountName { get; set; } = "";
 
     /// <summary>Formatted as 12-34-56.</summary>
     public string SortCode { get; set; } = "";
 
+    // Last four digits of the account number (the full number is in SecureStorage).
     public string Last4 { get; set; } = "";
+    // When the account was linked.
     public DateTime LinkedAt { get; set; } = AppClock.Now;
 
+    // Account number as shown on screen, e.g. "•••• 5678".
     public string Masked => $"•••• {Last4}";
 }
