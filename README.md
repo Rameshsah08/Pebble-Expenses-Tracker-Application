@@ -59,6 +59,20 @@ to their monthly expenses, and charts, reports and an **Ask AI** chatbot (a loca
 | **Scan receipt** | Simulated scan → review items → choose categories → save |
 | **Ask AI** | ✨ button → chat about your spending and the app, answered by Ollama on your computer |
 
+### Screenshots
+
+Running on the Android emulator (banking is simulated; the figures are demo data).
+
+| Login | Home | Wallet |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/login.png" width="220" alt="Login page"> | <img src="docs/screenshots/home.png" width="220" alt="Home: spent, budget, card balance and 6-month chart"> | <img src="docs/screenshots/wallet.png" width="220" alt="Wallet: virtual Pebble card and balance"> |
+| Login is required every time the app opens | Spent, budget, card balance and trend | Virtual card, add money, to bank, freeze, pay |
+
+| Expenses | Reports | Ask AI |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/expenses.png" width="220" alt="Expenses list with search and filters"> | <img src="docs/screenshots/reports.png" width="220" alt="Reports: insight and spending by category"> | <img src="docs/screenshots/ask-ai.png" width="220" alt="Ask AI chat panel"> |
+| Search, filter and delete expenses | Insight, categories and budget ring | Local Ollama chatbot |
+
 ---
 
 ## 2. Requirements
