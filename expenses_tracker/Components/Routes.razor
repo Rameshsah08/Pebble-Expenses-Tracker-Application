@@ -23,7 +23,7 @@ else
 
 @* ========================= Logic (C#) ========================= *@
 @code {
-    // Re-draw when the user logs in or out, and check the real time once at start-up.
+    // Re-draw when the user logs in or out, and check the real time at start-up and at every login.
     protected override void OnInitialized()
     {
         Auth.Changed += Refresh;
@@ -34,7 +34,15 @@ else
     // The clock was corrected: refresh every screen (dates, greeting, "this month").
     private void OnClockSynced() => InvokeAsync(Store.RefreshForNewDay);
 
-    private void Refresh() => InvokeAsync(StateHasChanged);
+    // Every time the user logs in, check the real time again so the app never shows an old date.
+    private bool _wasLoggedIn;
+
+    private void Refresh()
+    {
+        if (Auth.IsLoggedIn && !_wasLoggedIn) _ = AppClock.SyncAsync();
+        _wasLoggedIn = Auth.IsLoggedIn;
+        InvokeAsync(StateHasChanged);
+    }
 
     public void Dispose()
     {

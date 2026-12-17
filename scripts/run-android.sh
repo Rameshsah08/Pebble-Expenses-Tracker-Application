@@ -49,18 +49,53 @@ if [ ! -x "$ADB" ]; then
 fi
 
 # ----- 3. Start the emulator if nothing is connected -----
-if ! "$ADB" devices | grep -qE "device$"; then
+start_emulator() {
   AVD="$("$EMULATOR" -list-avds | head -1)"
   if [ -z "$AVD" ]; then
     echo "❌ No virtual device found. Create one in Android Studio → Virtual Device Manager."
     exit 1
   fi
-  echo "▶ Starting emulator: $AVD"
-  nohup "$EMULATOR" -avd "$AVD" >/dev/null 2>&1 &
+  echo "▶ Starting emulator (cold boot): $AVD"
+  nohup "$EMULATOR" -avd "$AVD" -no-snapshot-load >/dev/null 2>&1 &
   "$ADB" wait-for-device
   echo "⏳ Waiting for Android to finish booting..."
   until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+}
+
+if ! "$ADB" devices | grep -qE "device$"; then
+  start_emulator
 fi
+
+# ----- 3a. If the emulator's clock is wrong, restart it (a cold boot copies this Mac's clock) -----
+# Only for emulators (not a real phone, whose clock is always right).
+if "$ADB" devices | grep -q "^emulator-"; then
+  EMU_NOW="$("$ADB" shell date +%s 2>/dev/null | tr -d '\r')"
+  MAC_NOW="$(date +%s)"
+  if [[ "$EMU_NOW" =~ ^[0-9]+$ ]]; then
+    DIFF=$(( EMU_NOW - MAC_NOW )); [ "$DIFF" -lt 0 ] && DIFF=$(( -DIFF ))
+    if [ "$DIFF" -gt 120 ]; then
+      echo "🕒 The emulator clock is wrong (off by $(( DIFF / 60 )) minutes). Restarting it..."
+      "$ADB" emu kill >/dev/null 2>&1
+      while "$ADB" devices | grep -q "^emulator-"; do sleep 1; done
+      sleep 3
+      start_emulator
+    fi
+  fi
+fi
+
+# ----- 3b. Make the emulator clock correct (it often keeps the date it was created on) -----
+# Turn on "set time automatically" (the emulator then follows this Mac's clock). If the
+# emulator image allows root, also set the date directly from the Mac.
+"$ADB" shell settings put global auto_time 1 >/dev/null 2>&1
+"$ADB" shell settings put global auto_time_zone 1 >/dev/null 2>&1
+if "$ADB" root >/dev/null 2>&1; then
+  sleep 1
+  "$ADB" shell "date $(date -u +%m%d%H%M%Y.%S)" >/dev/null 2>&1
+  "$ADB" shell "setprop persist.sys.timezone Europe/London" >/dev/null 2>&1
+  "$ADB" unroot >/dev/null 2>&1
+  "$ADB" wait-for-device
+fi
+echo "🕒 Emulator time: $("$ADB" shell date 2>/dev/null | tr -d '\r')"
 
 # ----- 4. Remove the old duplicate app (and, with --fresh, this app's data) -----
 "$ADB" uninstall "$OLD_APP_ID" >/dev/null 2>&1 && echo "🧹 Removed old duplicate app ($OLD_APP_ID)"
@@ -71,7 +106,7 @@ fi
 
 # ----- 5. Build, install and open -----
 echo "🔨 Building and installing Living Expenses Tracker (version 2.0)..."
-if dotnet build expenses_tracker/expenses_tracker.csproj -t:Run -f net11.0-android \
+if dotnet build expenses_tracker/expenses_tracker.csproj -t:Run -f net11.0-android -p:EmbedAssembliesIntoApk=true -p:AndroidFastDeploymentType=None \
      -p:AndroidSdkDirectory="$ANDROID_HOME" \
      -p:JavaSdkDirectory="$JAVA_HOME"; then
   echo ""

@@ -32,28 +32,54 @@ public static class AppClock
     /// <summary>Today's date in the UK (midnight).</summary>
     public static DateTime Today => Now.Date;
 
+    // Fast, reliable pages whose "Date" header gives the real time. Tried in order.
+    private static readonly string[] TimeSources =
+    {
+        "https://www.google.com/generate_204",
+        "https://www.cloudflare.com/cdn-cgi/trace",
+        "https://www.apple.com/library/test/success.html",
+        "https://www.microsoft.com",
+    };
+
+    private static int _syncing;
+
     /// <summary>
-    /// Reads the correct time from the "Date" header of a fast web page and
-    /// remembers the difference. Safe to call more than once.
+    /// Reads the correct time from the "Date" header of a web page and remembers the
+    /// difference from the device clock. Tries several sources, and is called at start-up,
+    /// when the app is reopened and every time the user logs in. Safe to call often.
     /// </summary>
     public static async Task SyncAsync()
     {
+        if (Interlocked.Exchange(ref _syncing, 1) == 1) return;   // already running
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-            using var request = new HttpRequestMessage(HttpMethod.Head, "https://www.google.com/generate_204");
-            using var response = await http.SendAsync(request);
-
-            if (response.Headers.Date is DateTimeOffset serverTime)
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            foreach (var url in TimeSources)
             {
-                _offset = serverTime.UtcDateTime - DateTime.UtcNow;
-                IsSynced = true;
-                Synced?.Invoke();
+                try
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                    request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+                    using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+
+                    if (response.Headers.Date is DateTimeOffset serverTime)
+                    {
+                        _offset = serverTime.UtcDateTime - DateTime.UtcNow;
+                        IsSynced = true;
+                        Synced?.Invoke();
+                        return;
+                    }
+                }
+                catch
+                {
+                    // This source failed: try the next one.
+                }
             }
+            // No internet: keep using the device clock (or the last correction).
         }
-        catch
+        finally
         {
-            // No internet: keep using the device clock.
+            Interlocked.Exchange(ref _syncing, 0);
         }
     }
 
